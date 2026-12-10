@@ -6,53 +6,14 @@ import {
   getCoexistenceStatus,
   requestCoexistenceDisconnect as requestDisconnectOnServer,
 } from "../../services/crmManagement.js";
-
-function isMetaOrigin(origin) {
-  try {
-    const hostname = new URL(origin).hostname.toLowerCase();
-    return hostname === "facebook.com" || hostname.endsWith(".facebook.com");
-  } catch {
-    return false;
-  }
-}
-
-function fromMeta(event) {
-  if (!isMetaOrigin(event.origin)) return null;
-  try {
-    const raw = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
-    if (raw?.type !== "WA_EMBEDDED_SIGNUP") return null;
-    return {
-      event: String(raw.event || ""),
-      wabaId: raw?.data?.waba_id || raw?.data?.wabaId || "",
-      phoneNumberId: raw?.data?.phone_number_id || raw?.data?.phoneNumberId || "",
-      businessId: raw?.data?.business_id || raw?.data?.businessId || "",
-      errorMessage: raw?.data?.error_message || raw?.data?.errorMessage || "",
-    };
-  } catch {
-    return null;
-  }
-}
-
-function loadFacebookSdk() {
-  if (window.FB) return Promise.resolve(window.FB);
-  return new Promise((resolve, reject) => {
-    const current = document.getElementById("facebook-jssdk");
-    if (current) {
-      current.addEventListener("load", () => resolve(window.FB), { once: true });
-      current.addEventListener("error", () => reject(new Error("No se pudo cargar el SDK de Meta")), { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.id = "facebook-jssdk";
-    script.src = "https://connect.facebook.net/es_LA/sdk.js";
-    script.async = true;
-    script.defer = true;
-    script.crossOrigin = "anonymous";
-    script.onload = () => window.FB ? resolve(window.FB) : reject(new Error("Meta no inicializó su SDK"));
-    script.onerror = () => reject(new Error("No se pudo cargar el SDK de Meta"));
-    document.body.appendChild(script);
-  });
-}
+import {
+  createEmbeddedSignupCoordinator,
+  createFacebookLoginCallback,
+  isUsableSignupSession,
+  loadFacebookSdk,
+  openEmbeddedSignup,
+  parseEmbeddedSignupMessage,
+} from "../../lib/embeddedSignup.js";
 
 function formatPhone(value) {
   const digits = String(value || "").replace(/\D+/g, "");
@@ -82,17 +43,26 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [prepared, setPrepared] = useState(false);
   const [loading, setLoading] = useState(true);
-  const signupEvent = useRef(null);
+  const sessionConfig = useRef(null);
+  const facebookSdk = useRef(null);
+  const preparation = useRef(null);
+  const signupAttempt = useRef(null);
+  const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const result = await getCoexistenceStatus();
-      setConnections(Array.isArray(result?.connections) ? result.connections : []);
+      const rows = Array.isArray(result?.connections) ? result.connections : [];
+      setConnections(rows);
       setError("");
+      return rows;
     } catch (requestError) {
       setError(requestError.message || "No se pudo consultar el estado de la conexión");
+      return [];
     } finally {
       setLoading(false);
     }
@@ -100,80 +70,147 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  useEffect(() => {
-    const handle = (event) => {
-      const item = fromMeta(event);
-      if (!item) return;
-      signupEvent.current = item;
-      if (/CANCEL/i.test(item.event)) setMessage("Cancelaste el alta en Meta. No se vinculó ningún número.");
-      if (/ERROR/i.test(item.event)) setError(item.errorMessage || "Meta informó un error durante el alta.");
-    };
-    window.addEventListener("message", handle);
-    return () => window.removeEventListener("message", handle);
+  const prepareConnection = useCallback(async () => {
+    if (!auth.currentUser) {
+      setError("La sesión expiró. Volvé a iniciar sesión.");
+      return false;
+    }
+    if (isUsableSignupSession(sessionConfig.current) && facebookSdk.current) {
+      setPrepared(true);
+      return true;
+    }
+    if (preparation.current) return preparation.current;
+
+    setPreparing(true);
+    setPrepared(false);
+    setError("");
+    setMessage("Preparando una sesión segura con Meta…");
+    const currentPreparation = (async () => {
+      try {
+        let config = sessionConfig.current;
+        if (!isUsableSignupSession(config)) {
+          config = await createCoexistenceSession();
+          if (!isUsableSignupSession(config)) throw new Error("El backend entregó una sesión inválida o próxima a vencer");
+          sessionConfig.current = config;
+        }
+        facebookSdk.current = await loadFacebookSdk({ appId: config.appId, version: config.version });
+        if (mounted.current) {
+          setPrepared(true);
+          setMessage("La conexión segura está lista. Podés abrir Meta.");
+        }
+        return true;
+      } catch (requestError) {
+        if (mounted.current) {
+          setPrepared(false);
+          setError(requestError.message || "No se pudo preparar Embedded Signup");
+        }
+        return false;
+      } finally {
+        preparation.current = null;
+        if (mounted.current) setPreparing(false);
+      }
+    })();
+    preparation.current = currentPreparation;
+    return currentPreparation;
   }, []);
 
-  async function connect() {
+  useEffect(() => {
+    if (authorized && privacyAccepted) void prepareConnection();
+  }, [authorized, privacyAccepted, prepareConnection]);
+
+  useEffect(() => {
+    mounted.current = true;
+    const handle = (event) => {
+      const item = parseEmbeddedSignupMessage(event);
+      if (item) signupAttempt.current?.acceptMessage(item);
+    };
+    window.addEventListener("message", handle);
+    return () => {
+      mounted.current = false;
+      signupAttempt.current?.cancel();
+      signupAttempt.current = null;
+      window.removeEventListener("message", handle);
+    };
+  }, []);
+
+  const closeAttempt = useCallback(() => {
+    signupAttempt.current?.cancel();
+    signupAttempt.current = null;
+    setBusy(false);
+  }, []);
+
+  const finishConnection = useCallback(async (config, info) => {
+    setMessage("Validando el número, su propiedad y la suscripción con Meta…");
+    setError("");
+    try {
+      const result = await completeCoexistence({
+        sessionId: config.sessionId,
+        code: info.code,
+        wabaId: info.wabaId,
+        phoneNumberId: info.phoneNumberId,
+        businessId: info.businessId,
+        businessNumberAuthorized: true,
+        mixedUseNoticeAccepted: true,
+      });
+      if (!result?.connected || result?.connection?.phoneId !== info.phoneNumberId) {
+        throw new Error("El backend no confirmó la conexión del número autorizado");
+      }
+      setMessage("Número verificado y conectado. Las estadísticas se actualizarán cuando Meta entregue eventos.");
+      await refresh();
+    } catch (requestError) {
+      const rows = await refresh();
+      const confirmed = rows.some((row) => row.phoneId === info.phoneNumberId && row.status === "connected");
+      if (confirmed) {
+        setMessage("Número verificado y conectado. El CRM confirmó el alta después de recuperar el estado.");
+        setError("");
+      } else {
+        setError(requestError.message || "Meta o el backend rechazaron la conexión");
+      }
+    } finally {
+      sessionConfig.current = null;
+      facebookSdk.current = null;
+      setPrepared(false);
+      closeAttempt();
+    }
+  }, [closeAttempt, refresh]);
+
+  function connect() {
     if (!auth.currentUser) {
       setError("La sesión expiró. Volvé a iniciar sesión.");
       return;
     }
     if (!authorized || !privacyAccepted || busy) return;
+    const config = sessionConfig.current;
+    const FB = facebookSdk.current;
+    if (!prepared || !FB || !isUsableSignupSession(config)) {
+      sessionConfig.current = null;
+      facebookSdk.current = null;
+      setPrepared(false);
+      void prepareConnection();
+      return;
+    }
+
     setBusy(true);
     setError("");
-    setMessage("Preparando una sesión segura con Meta…");
-    signupEvent.current = null;
+    setMessage("Esperando autorización en Meta…");
+    const coordinator = createEmbeddedSignupCoordinator({
+      onReady: (info) => { void finishConnection(config, info); },
+      onCancel: () => {
+        setMessage("Cancelaste el alta en Meta. No se vinculó ningún número.");
+        closeAttempt();
+      },
+      onError: (signupError) => {
+        setError(signupError.message || "Meta informó un error durante el alta.");
+        closeAttempt();
+      },
+      onWaiting: () => setMessage("Meta confirmó una parte del alta. Esperando los datos restantes…"),
+    });
+    signupAttempt.current = coordinator;
     try {
-      const config = await createCoexistenceSession();
-      const FB = await loadFacebookSdk();
-      FB.init({ appId: config.appId, cookie: true, xfbml: false, version: config.version });
-      setMessage("Esperando autorización en Meta…");
-      FB.login(async (response) => {
-        try {
-          const code = response?.authResponse?.code;
-          for (let index = 0; code && !signupEvent.current && index < 20; index += 1) {
-            await new Promise((resolve) => setTimeout(resolve, 150));
-          }
-          const info = signupEvent.current;
-          if (!code) {
-            setMessage("Cancelaste el alta o Meta no concedió los permisos. No se vinculó ningún número.");
-            return;
-          }
-          if (info?.event !== "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" || !info.wabaId || !info.phoneNumberId) {
-            setError(info?.errorMessage || "Meta no confirmó un número elegible para Coexistence.");
-            return;
-          }
-          setMessage("Validando el número y la suscripción con Meta…");
-          const result = await completeCoexistence({
-            sessionId: config.sessionId,
-            code,
-            wabaId: info.wabaId,
-            phoneNumberId: info.phoneNumberId,
-            businessId: info.businessId,
-            businessNumberAuthorized: true,
-            mixedUseNoticeAccepted: true,
-          });
-          if (!result?.connected) throw new Error("El backend no confirmó la conexión");
-          setMessage("Número verificado y conectado. Las estadísticas se actualizarán cuando Meta entregue eventos.");
-          await refresh();
-        } catch (requestError) {
-          setError(requestError.message || "Meta rechazó la conexión");
-        } finally {
-          setBusy(false);
-          signupEvent.current = null;
-        }
-      }, {
-        config_id: config.configId,
-        response_type: "code",
-        override_default_response_type: true,
-        extras: {
-          setup: {},
-          featureType: config.mode,
-          sessionInfoVersion: config.sessionInfoVersion || "3",
-        },
-      });
+      openEmbeddedSignup(FB, createFacebookLoginCallback(coordinator), config);
     } catch (requestError) {
       setError(requestError.message || "No se pudo iniciar Embedded Signup");
-      setBusy(false);
+      closeAttempt();
     }
   }
 
@@ -233,7 +270,9 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="checkbox checkbox-sm" checked={authorized} onChange={(event) => setAuthorized(event.target.checked)} /> Confirmo que la empresa autorizó conectar este número.</label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="checkbox checkbox-sm" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /> Comprendo que Meta puede entregar metadatos de actividad y que no toda conversación puede clasificarse como comercial.</label>
       </div>
-      <button type="button" className="btn btn-primary btn-sm" disabled={busy || !authorized || !privacyAccepted} onClick={connect}>{busy ? "Conectando…" : "Conectar WhatsApp Business"}</button>
+      <button type="button" className="btn btn-primary btn-sm" disabled={busy || preparing || !authorized || !privacyAccepted} onClick={connect}>
+        {busy ? "Conectando…" : preparing ? "Preparando conexión…" : prepared ? "Conectar WhatsApp Business" : "Reintentar preparación"}
+      </button>
       {message ? <p className="text-sm" role="status">{message}</p> : null}
       {error ? <p className="alert alert-error py-2 text-sm" role="alert">{error}</p> : null}
     </section>
