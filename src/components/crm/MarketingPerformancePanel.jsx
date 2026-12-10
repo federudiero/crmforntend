@@ -206,13 +206,13 @@ export default function MarketingPerformancePanel({ filters, onSelectContact }) 
         <h4 className="font-semibold">Origen empresarial de los leads y atribución a Meta</h4>
         <p className="mt-1 text-xs opacity-60">Canal según el número empresarial receptor, no el teléfono del cliente. Se contabilizan únicamente los contactos del rango y filtros publicitarios seleccionados. Sin coincidencia exacta con el ID del anuncio se informa como no atribuido.</p>
         {data.channelAttribution ? <>
-          {!data.channelAttribution.configured ? <p className="mt-3 text-sm text-warning">No se configuró el número central; las oportunidades se muestran como sin identificar para evitar asignaciones incorrectas.</p> : null}
+          {!data.channelAttribution.configured ? <p className="mt-3 text-sm text-warning">No hay canales empresariales configurados. Las oportunidades se mantienen sin identificar para evitar asignaciones incorrectas.</p> : null}
           <div className="mt-3 overflow-x-auto"><table className="table table-sm"><thead><tr><th>Canal</th><th>Consultas</th><th>Atribuidas a anuncio</th><th>Sin atribución verificada</th><th>Calificadas</th><th>Vendidas</th></tr></thead><tbody>
             {[
-              ["Chat central · Cloud API", data.channelAttribution.central],
-              ["WhatsApp Business vendedores", data.channelAttribution.individual],
-              ["Número sin identificar / no registrado", data.channelAttribution.unidentified],
-            ].map(([label, row]) => <tr key={label}><td>{label}</td><td>{integer(row?.leads)}</td><td>{integer(row?.attributed)}</td><td>{integer(row?.withoutVerifiedAttribution)}</td><td>{integer(row?.qualified)}</td><td>{integer(row?.sold)}</td></tr>)}
+              ["Chat central · Cloud API", data.channelAttribution.centralConfigured, data.channelAttribution.central],
+              ["WhatsApp Business vendedores", data.channelAttribution.individualConfigured, data.channelAttribution.individual],
+              ["Número sin identificar / no registrado", true, data.channelAttribution.unidentified],
+            ].map(([label, available, row]) => <tr key={label}><td>{label}</td>{available ? <><td>{integer(row?.leads)}</td><td>{integer(row?.attributed)}</td><td>{integer(row?.withoutVerifiedAttribution)}</td><td>{integer(row?.qualified)}</td><td>{integer(row?.sold)}</td></> : <td colSpan={5} className="opacity-60">No disponible</td>}</tr>)}
           </tbody></table></div>
           {data.channelAttribution.individualByPhone?.length ? <div className="mt-3 overflow-x-auto"><p className="mb-2 text-sm font-medium">Desglose de números individuales registrados</p><table className="table table-xs"><thead><tr><th>Phone Number ID</th><th>Consultas</th><th>Atribuidas</th><th>Calificadas</th><th>Vendidas</th></tr></thead><tbody>{data.channelAttribution.individualByPhone.map((row) => <tr key={row.phoneId}><td className="font-mono">{row.phoneId}</td><td>{integer(row.leads)}</td><td>{integer(row.attributed)}</td><td>{integer(row.qualified)}</td><td>{integer(row.sold)}</td></tr>)}</tbody></table></div> : null}
           <p className="mt-2 text-xs opacity-60">{data.channelAttribution.note} Estas cifras dependen de la cobertura real de mensajes y de la integración de Meta; no representan automáticamente todas las consultas recibidas en las aplicaciones individuales.</p>

@@ -91,16 +91,24 @@ export default function SellerCrmManagement({
   }, [initialConversationId]);
 
   const centralPhoneId = data?.centralInbox?.phoneId || null;
+  const centralConfigured = data?.channelMetrics?.centralConfigured === true;
+  const individualConfigured = data?.channelMetrics?.individualConfigured === true;
   const individualPhoneIds = useMemo(
-    () => new Set((data?.channelMetrics?.individualByPhone || []).map((item) => String(item.phoneId))),
-    [data?.channelMetrics?.individualByPhone]
+    () => new Set(
+      (data?.channelMetrics?.individualPhoneIds || data?.channelMetrics?.individualByPhone?.map((item) => item.phoneId) || [])
+        .map((phoneId) => String(phoneId))
+    ),
+    [data?.channelMetrics?.individualPhoneIds, data?.channelMetrics?.individualByPhone]
   );
+  useEffect(() => {
+    if (data && channelView === "central" && !centralConfigured && individualConfigured) setChannelView("individual");
+  }, [data, channelView, centralConfigured, individualConfigured]);
   const contacts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (data?.contacts || []).filter((contact) => {
       const contactPhoneId = String(contact.wabaPhoneId || contact.businessPhoneId || "");
       if (channelView === "central" && (!centralPhoneId || contactPhoneId !== centralPhoneId)) return false;
-      if (channelView === "individual" && (!centralPhoneId || !individualPhoneIds.has(contactPhoneId))) return false;
+      if (channelView === "individual" && !individualPhoneIds.has(contactPhoneId)) return false;
       if (statusFilter === "overdue" && !isOverdue(contact)) return false;
       if (
         statusFilter === "followup_today" &&
@@ -188,7 +196,7 @@ export default function SellerCrmManagement({
             {centralPhoneId && !data?.centralInbox?.captureEnabled ? <p className="mt-2">El historial de mensajes nuevos está inactivo. Se habilita por separado después de validar el número central y la privacidad.</p> : null}
           </div>
         ) : null}
-        {channelView === "individual" && !centralPhoneId ? <p className="alert alert-warning text-sm">Falta configurar el número central para separar correctamente las métricas y contactos de cada canal.</p> : null}
+        {channelView === "individual" && !individualConfigured ? <p className="alert alert-warning text-sm">Todavía no hay un WhatsApp Business individual verificado y autorizado para tu usuario. Podés iniciar la conexión sin configurar un número central.</p> : null}
         {channelView === "individual" ? <p className="text-sm opacity-70">Las consultas de tu WhatsApp Business se miden con eventos de Meta. Esta pestaña no guarda conversaciones personales ni envía mensajes desde el CRM.</p> : null}
 
 
@@ -205,7 +213,7 @@ export default function SellerCrmManagement({
 
         {channelView !== "all" ? (
           <section aria-label="Indicadores del canal" className="space-y-2">
-            {data?.channelMetrics?.configured ? (
+            {(channelView === "central" ? centralConfigured : individualConfigured) ? (
               <>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <Metric icon={Users} label="Oportunidades" value={data.channelMetrics[channelView]?.opportunities ?? 0} detail="Operación nueva · registros autorizados" />
@@ -238,15 +246,17 @@ export default function SellerCrmManagement({
               </>
             ) : (
               <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm">
-                No se pueden separar las estadísticas por canal hasta verificar CRM_CENTRAL_PHONE_ID. No se muestran contadores estimados.
+                {channelView === "central"
+                  ? "El canal central no está configurado. Sus métricas no están disponibles y no se muestran como cero."
+                  : "No hay un número individual verificado y autorizado. Sus métricas no están disponibles y no se muestran como cero."}
               </div>
             )}
           </section>
         ) : null}
-        <section className="rounded-xl border border-base-300 bg-base-100 p-3 text-sm">
+        {channelView === "all" || (channelView === "central" ? centralConfigured : individualConfigured) ? <section className="rounded-xl border border-base-300 bg-base-100 p-3 text-sm">
           <span className="font-semibold">{contacts.length}</span> contactos en el canal seleccionado, dentro de los registros cargados.
           {data?.coverage?.conversationsTruncated ? " Los resultados están truncados por el límite del backend." : ""}
-        </section>
+        </section> : null}
         <section className="p-4 border shadow-sm rounded-2xl border-base-300 bg-base-100">
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_250px]">
             <label className="flex items-center gap-2 input input-bordered">

@@ -104,36 +104,36 @@ function AdminChannelPerformance({ channelMetrics, scope }) {
     );
   }
 
-  if (!channelMetrics?.configured) {
+  if (!channelMetrics?.centralConfigured && !channelMetrics?.individualConfigured) {
     return (
       <Panel title="Canales de atención" subtitle="Chat central y WhatsApp Business individuales">
         <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
-          No se pueden atribuir oportunidades a cada canal sin configurar y verificar CRM_CENTRAL_PHONE_ID en el backend. No se muestran cifras estimadas.
+          No hay un canal central configurado ni números individuales verificados. No se muestran cifras estimadas ni contadores cero para canales no disponibles.
         </div>
       </Panel>
     );
   }
 
   const channels = [
-    { id: "central", label: "Chat central · Cloud API", caption: "Chatbot y atención humana desde el CRM", data: channelMetrics.central },
-    { id: "individual", label: "WhatsApp Business de vendedores", caption: "Actividad medida en números individuales conectados", data: channelMetrics.individual },
+    { id: "central", label: "Chat central · Cloud API", caption: "Chatbot y atención humana desde el CRM", available: channelMetrics.centralConfigured, data: channelMetrics.central },
+    { id: "individual", label: "WhatsApp Business de vendedores", caption: "Actividad medida en números individuales conectados", available: channelMetrics.individualConfigured, data: channelMetrics.individual },
   ];
 
   return (
     <Panel title="Rendimiento por canal" subtitle="Operación nueva · mismo filtro de fechas, vendedor y origen del dashboard. Oportunidades, no mensajes ni contactos históricos.">
       <div className="grid gap-3 lg:grid-cols-2">
-        {channels.map(({ id, label, caption, data: stats }) => (
+        {channels.map(({ id, label, caption, available, data: stats }) => (
           <article key={id} className="rounded-xl border border-base-300 bg-base-200/40 p-4">
             <h4 className="font-semibold">{label}</h4>
             <p className="mt-1 text-xs opacity-65">{caption}</p>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {!available ? <p className="mt-4 text-sm text-warning">Canal no configurado. Métricas no disponibles.</p> : <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div><p className="text-xs opacity-65">Oportunidades</p><p className="text-xl font-bold tabular-nums">{stats?.opportunities ?? 0}</p></div>
               <div><p className="text-xs opacity-65">Respuestas verificadas</p><p className="text-xl font-bold tabular-nums">{stats?.verifiedResponses ?? 0}</p></div>
               <div><p className="text-xs opacity-65">Sin respuesta verificada</p><p className="text-xl font-bold tabular-nums">{stats?.withoutVerifiedResponse ?? 0}</p></div>
               <div><p className="text-xs opacity-65">Vendidos</p><p className="text-xl font-bold tabular-nums">{stats?.sold ?? 0}</p></div>
               <div><p className="text-xs opacity-65">Tiempo promedio verificado</p><p className="font-bold">{stats?.responseAverageSeconds == null ? "Sin medición" : formatDuration(stats.responseAverageSeconds)}</p></div>
               {id === "central" ? <div><p className="text-xs opacity-65">Pedidos confirmados por cliente</p><p className="text-xl font-bold tabular-nums">{stats?.ordersConfirmedByCustomer ?? 0}</p></div> : null}
-            </div>
+            </div>}
           </article>
         ))}
       </div>

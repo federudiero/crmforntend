@@ -34,13 +34,22 @@ export default function AdminConversationsWorkspace() {
   useEffect(() => { load(); }, [load]);
 
   const centralPhoneId = String(data?.centralInbox?.phoneId || "");
-  const individualPhoneIds = useMemo(() => new Set((data?.channelMetrics?.individualByPhone || []).map((item) => String(item.phoneId))), [data?.channelMetrics?.individualByPhone]);
+  const centralConfigured = data?.channelMetrics?.centralConfigured === true;
+  const individualConfigured = data?.channelMetrics?.individualConfigured === true;
+  const channelAvailable = channel === "central" ? centralConfigured : individualConfigured;
+  const individualPhoneIds = useMemo(() => new Set(
+    (data?.channelMetrics?.individualPhoneIds || data?.channelMetrics?.individualByPhone?.map((item) => item.phoneId) || [])
+      .map((phoneId) => String(phoneId))
+  ), [data?.channelMetrics?.individualPhoneIds, data?.channelMetrics?.individualByPhone]);
+  useEffect(() => {
+    if (data && channel === "central" && !centralConfigured && individualConfigured) setChannel("individual");
+  }, [data, channel, centralConfigured, individualConfigured]);
   const contacts = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("es");
     return (data?.contacts || []).filter((contact) => {
       const phoneId = String(contact.wabaPhoneId || contact.businessPhoneId || "");
       if (channel === "central" && (!centralPhoneId || phoneId !== centralPhoneId)) return false;
-      if (channel === "individual" && (!centralPhoneId || !individualPhoneIds.has(phoneId))) return false;
+      if (channel === "individual" && !individualPhoneIds.has(phoneId)) return false;
       if (!term) return true;
       return [contact.name, contact.phone, contact.assignedToName, contact.source, contact.campaign, contact.lastMessageText]
         .some((value) => String(value || "").toLocaleLowerCase("es").includes(term));
@@ -69,9 +78,9 @@ export default function AdminConversationsWorkspace() {
     </nav>
 
     {error ? <div role="alert" className="alert alert-error"><span>{error}</span></div> : null}
-    {!data?.channelMetrics?.configured && data ? <div role="status" className="alert alert-warning text-sm"><span>Falta verificar CRM_CENTRAL_PHONE_ID. Para evitar atribuciones incorrectas no se mezclan ni estiman canales.</span></div> : null}
+    {data && !channelAvailable ? <div role="status" className="alert alert-warning text-sm"><span>{channel === "central" ? "El chat central no está configurado. Sus métricas y contactos no están disponibles." : "No hay números individuales verificados y autorizados. Sus métricas y contactos no están disponibles."}</span></div> : null}
 
-    {data?.channelMetrics?.configured ? <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    {channelAvailable ? <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <Metric icon={Users} label="Oportunidades" value={metrics.opportunities ?? 0} detail="Operación nueva" />
       <Metric icon={CheckCircle2} label="Respuestas verificadas" value={metrics.verifiedResponses ?? 0} detail="Eventos confirmados" />
       <Metric icon={Clock3} label="Sin respuesta verificada" value={metrics.withoutVerifiedResponse ?? 0} detail="No implica falta de atención" />
@@ -85,12 +94,12 @@ export default function AdminConversationsWorkspace() {
 
     {channel === "individual" ? <section className="rounded-2xl border border-base-300 bg-base-100 p-4"><h3 className="font-semibold">Conexiones individuales</h3><p className="mt-1 text-xs opacity-60">Estado confirmado por backend, último evento y métricas verificables por número.</p><div className="mt-3 overflow-x-auto"><table className="table table-sm"><thead><tr><th>Número / vendedor</th><th>Estado</th><th>Último evento</th><th>Sincronización</th><th>Oportunidades</th><th>Respuestas</th><th>Ventas</th><th>Respuesta promedio</th></tr></thead><tbody>{connectedNumbers.map((item) => <tr key={item.phoneId}><td><strong>{item.verifiedName || item.displayPhoneNumber || "Sin nombre"}</strong><div className="font-mono text-xs opacity-60">{item.phoneId}</div><div className="text-xs opacity-60">{item.ownerEmail || "Sin vendedor"}</div></td><td><span className={`badge badge-sm ${item.status === "connected" ? "badge-success" : item.status === "warning" ? "badge-warning" : "badge-ghost"}`}>{item.status === "connected" ? "Conectado" : item.status === "disconnect_pending" ? "Baja pendiente" : item.status === "disconnected" ? "Desconectado" : "Revisar"}</span></td><td>{formatDateTime(item.lastEventAt || item.lastWebhookAt)}<div className="text-xs opacity-60">{item.lastEventType || "Sin eventos"}</div></td><td>{item.sync?.history === "not_requested_privacy" ? "Historial no importado" : item.sync?.history || "Sin datos"}</td><td>{item.metrics.opportunities ?? 0}</td><td>{item.metrics.verifiedResponses ?? 0}</td><td>{item.metrics.sold ?? 0}</td><td>{item.metrics.responseAverageSeconds == null ? "Sin medición" : formatDuration(item.metrics.responseAverageSeconds)}</td></tr>)}</tbody></table>{!connectedNumbers.length ? <p className="p-6 text-center text-sm opacity-60">No hay conexiones de Coexistence verificadas.</p> : null}</div></section> : null}
 
-    <section className="overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm">
+    {channelAvailable ? <section className="overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm">
       <div className="border-b border-base-300 p-3"><label className="input input-bordered flex items-center gap-2"><Search className="h-4 w-4 opacity-50" /><input className="grow" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar cliente, teléfono, vendedor u origen" /></label><p className="mt-2 text-xs opacity-60">{contacts.length} oportunidades visibles en este canal{data?.coverage?.conversationsTruncated ? " · respuesta limitada por el backend" : ""}</p></div>
       {loading && !data ? <div className="grid h-52 place-items-center"><span className="loading loading-spinner loading-lg" /></div> : null}
       {!loading && !contacts.length ? <div className="p-10 text-center text-sm opacity-60">No hay oportunidades disponibles para este canal.</div> : null}
       {contacts.length ? <div className="max-h-[620px] overflow-auto"><table className="table table-sm table-pin-rows"><thead><tr><th>Contacto</th><th>Vendedor</th><th>Estado</th><th>Última actividad</th><th>Origen</th><th>{channel === "central" ? "Chatbot" : "Respuesta"}</th><th /></tr></thead><tbody>{contacts.map((contact) => <tr key={contact.id}><td><strong>{contact.name || "Sin nombre"}</strong><div className="text-xs opacity-60">{contact.phone || "Sin teléfono"}</div></td><td>{contact.assignedToName || contact.assignedToEmail || "Sin asignar"}</td><td><span className={`badge badge-sm ${CRM_STATUS_TONES[contact.gestionStatus] || "badge-ghost"}`}>{statusLabel(contact.gestionStatus)}</span></td><td>{formatDateTime(contact.lastInboundAt || contact.lastMessageAt)}</td><td>{contact.campaign || contact.source || "Sin atribución"}</td><td>{channel === "central" ? (contact.chatbotStatus || "Sin sesión") : (contact.hasConfirmedResponse ? "Verificada" : "Sin medición")}</td><td><button type="button" className="btn btn-xs btn-outline" onClick={() => setSelectedId(contact.id)}>Ficha</button></td></tr>)}</tbody></table></div> : null}
-    </section>
+    </section> : null}
 
     {selectedId ? <CrmContactDetail conversationId={selectedId} isAdmin vendors={data?.options?.vendors || []} onClose={() => setSelectedId("")} onChanged={load} /> : null}
   </div>;
