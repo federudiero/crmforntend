@@ -14,6 +14,13 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase.js";
 import { format } from "date-fns";
+import {
+  ALL_ZONES_VALUE,
+  getConversationPhoneId,
+  getConversationZone,
+  isConversationInAdminZone,
+  isConversationUnassigned,
+} from "../lib/adminZones.js";
 
 /** ✅ Parse seguro YYYY-MM-DD -> Date LOCAL (mediodía para evitar corrimientos en móvil) */
 function parseYMDToLocalDate(ymd) {
@@ -59,6 +66,9 @@ function toCSV(rows) {
 export default function ConversacionesHoy({
   collectionName = "conversations",
   pageLimit = 200,
+  zoneFilter = ALL_ZONES_VALUE,
+  zones = [],
+  onZoneFilterChange,
 }) {
   /** ✅ guardamos como string para evitar corrimientos en móviles */
   const [selectedYMD, setSelectedYMD] = useState(() =>
@@ -74,10 +84,42 @@ export default function ConversacionesHoy({
   const [activasHoy, setActivasHoy] = useState([]);
   const [modo, setModo] = useState("nuevas"); // "nuevas" | "activas"
   const [search, setSearch] = useState("");
+  const [localZoneFilter, setLocalZoneFilter] = useState(
+    zoneFilter || ALL_ZONES_VALUE
+  );
 
   // Paginado (10 filas por página)
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
+
+  useEffect(() => {
+    setLocalZoneFilter(zoneFilter || ALL_ZONES_VALUE);
+  }, [zoneFilter]);
+
+  const effectiveZoneFilter = localZoneFilter || ALL_ZONES_VALUE;
+
+  const zoneOptions = useMemo(() => {
+    return [
+      { value: ALL_ZONES_VALUE, label: "Todas las zonas" },
+      ...zones.map((zone) => ({ value: zone.label, label: zone.label })),
+    ];
+  }, [zones]);
+
+  const selectedZoneLabel = useMemo(() => {
+    if (!effectiveZoneFilter || effectiveZoneFilter === ALL_ZONES_VALUE) {
+      return "Todas las zonas";
+    }
+    const found = zones.find(
+      (zone) => zone.label === effectiveZoneFilter || zone.key === effectiveZoneFilter
+    );
+    return found?.label || effectiveZoneFilter;
+  }, [effectiveZoneFilter, zones]);
+
+  function handleZoneChange(value) {
+    const nextValue = value || ALL_ZONES_VALUE;
+    setLocalZoneFilter(nextValue);
+    onZoneFilterChange?.(nextValue);
+  }
 
   useEffect(() => {
     setRange(startEndOfDayFromYMD(selectedYMD));
@@ -148,25 +190,35 @@ export default function ConversacionesHoy({
   // Reset page al cambiar filtros
   useEffect(() => {
     setCurrentPage(1);
-  }, [modo, selectedYMD, search]);
+  }, [modo, selectedYMD, search, effectiveZoneFilter]);
 
   const rows = useMemo(() => {
     const base = modo === "nuevas" ? nuevasHoy : activasHoy;
 
+    const byZone =
+      !effectiveZoneFilter || effectiveZoneFilter === ALL_ZONES_VALUE
+        ? base
+        : base.filter((c) => isConversationInAdminZone(c, effectiveZoneFilter, zones));
+
     const q = search.trim().toLowerCase();
     const afterSearch = q
-      ? base.filter((c) => {
-        const fields = [
-          c.contactId,
-          c.lastMessageText,
-          c.assignedToName,
-          c.assignedToEmail,
-        ]
-          .filter(Boolean)
-          .map((x) => String(x).toLowerCase());
-        return fields.some((f) => f.includes(q));
-      })
-      : base;
+      ? byZone.filter((c) => {
+          const zone = getConversationZone(c, zones);
+          const fields = [
+            c.contactId,
+            c.clientPhone,
+            c.waId,
+            c.lastMessageText,
+            c.assignedToName,
+            c.assignedToEmail,
+            zone?.label,
+            getConversationPhoneId(c),
+          ]
+            .filter(Boolean)
+            .map((x) => String(x).toLowerCase());
+          return fields.some((f) => f.includes(q));
+        })
+      : byZone;
 
     const sorted = [...afterSearch].sort((a, b) => {
       const fa =
@@ -181,7 +233,43 @@ export default function ConversacionesHoy({
     });
 
     return sorted;
-  }, [modo, nuevasHoy, activasHoy, search]);
+  }, [modo, nuevasHoy, activasHoy, search, effectiveZoneFilter, zones]);
+
+  const zoneCounters = useMemo(() => {
+    const base = modo === "nuevas" ? nuevasHoy : activasHoy;
+
+    const countersByKey = new Map(
+      zones.map((zone) => [
+        zone.key,
+        {
+          key: zone.key,
+          label: zone.label,
+          total: 0,
+          sinAsignar: 0,
+        },
+      ])
+    );
+
+    const withoutZone = {
+      key: "sin_zona",
+      label: "Sin zona",
+      total: 0,
+      sinAsignar: 0,
+    };
+
+    for (const conversation of base) {
+      const zone = getConversationZone(conversation, zones);
+      const bucket = zone ? countersByKey.get(zone.key) : withoutZone;
+      if (!bucket) continue;
+
+      bucket.total += 1;
+      if (isConversationUnassigned(conversation)) bucket.sinAsignar += 1;
+    }
+
+    const output = Array.from(countersByKey.values());
+    if (withoutZone.total > 0) output.push(withoutZone);
+    return output;
+  }, [modo, nuevasHoy, activasHoy, zones]);
 
   const counters = useMemo(() => {
     const uniques = new Set(rows.map((r) => r.contactId || r.id));
@@ -199,22 +287,27 @@ export default function ConversacionesHoy({
   }, [rows, currentPage]);
 
   function handleExport() {
-    const compact = rows.map((r) => ({
-      id: r.id,
-      contactId: r.contactId || "",
-      firstInboundAt: r.firstInboundAt?.toDate
-        ? format(r.firstInboundAt.toDate(), "yyyy-MM-dd HH:mm:ss")
-        : "",
-      createdAt: r.createdAt?.toDate
-        ? format(r.createdAt.toDate(), "yyyy-MM-dd HH:mm:ss")
-        : "",
-      lastInboundAt: r.lastInboundAt?.toDate
-        ? format(r.lastInboundAt.toDate(), "yyyy-MM-dd HH:mm:ss")
-        : "",
-      assignedToName: r.assignedToName || "",
-      assignedToEmail: r.assignedToEmail || "",
-      lastMessageText: r.lastMessageText || "",
-    }));
+    const compact = rows.map((r) => {
+      const zone = getConversationZone(r, zones);
+      return {
+        id: r.id,
+        contactId: r.contactId || "",
+        zona: zone?.label || "",
+        phoneId: getConversationPhoneId(r) || "",
+        firstInboundAt: r.firstInboundAt?.toDate
+          ? format(r.firstInboundAt.toDate(), "yyyy-MM-dd HH:mm:ss")
+          : "",
+        createdAt: r.createdAt?.toDate
+          ? format(r.createdAt.toDate(), "yyyy-MM-dd HH:mm:ss")
+          : "",
+        lastInboundAt: r.lastInboundAt?.toDate
+          ? format(r.lastInboundAt.toDate(), "yyyy-MM-dd HH:mm:ss")
+          : "",
+        assignedToName: r.assignedToName || "",
+        assignedToEmail: r.assignedToEmail || "",
+        lastMessageText: r.lastMessageText || "",
+      };
+    });
 
     const csv = toCSV(compact);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -332,13 +425,14 @@ export default function ConversacionesHoy({
           Conversaciones del día
         </h2>
         <p className="text-sm opacity-70">
-          {dateStr} • <b>Nuevas</b> usa <code>firstInboundAt</code> (fallback{" "}
-          <code>createdAt</code>). <b>Activas</b> usa <code>lastInboundAt</code>.
+          {dateStr} • Zona: <b>{selectedZoneLabel}</b> • <b>Nuevas</b> usa{" "}
+          <code>firstInboundAt</code> (fallback <code>createdAt</code>).{" "}
+          <b>Activas</b> usa <code>lastInboundAt</code>.
         </p>
       </div>
 
       {/* CONTROLES + ACCIONES */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
         {/* Modo */}
         <div className="border shadow-sm card bg-base-100 border-base-300">
           <div className="p-4 card-body">
@@ -383,6 +477,27 @@ export default function ConversacionesHoy({
           </div>
         </div>
 
+        {/* Zona */}
+        <div className="border shadow-sm card bg-base-100 border-base-300">
+          <div className="p-4 card-body">
+            <label className="mb-2 text-sm font-medium">Zona</label>
+            <select
+              className="w-full select select-sm select-bordered"
+              value={effectiveZoneFilter}
+              onChange={(e) => handleZoneChange(e.target.value)}
+            >
+              {zoneOptions.map((zone) => (
+                <option key={zone.value} value={zone.value}>
+                  {zone.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-xs opacity-70">
+              Filtra este detalle por Córdoba, Villa María o todas.
+            </p>
+          </div>
+        </div>
+
         {/* Buscar + Exportar */}
         <div className="border shadow-sm card bg-base-100 border-base-300">
           <div className="p-4 card-body">
@@ -391,7 +506,7 @@ export default function ConversacionesHoy({
               <input
                 type="text"
                 className="w-full input input-sm input-bordered"
-                placeholder="Número, texto, vendedor…"
+                placeholder="Número, texto, vendedor, zona…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -416,6 +531,58 @@ export default function ConversacionesHoy({
           </div>
         </div>
       </div>
+
+      {/* RESUMEN POR ZONA */}
+      {zoneCounters.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => handleZoneChange(ALL_ZONES_VALUE)}
+            className={`p-4 text-left transition border shadow-sm rounded-2xl bg-base-100 border-base-300 hover:bg-base-200 ${
+              effectiveZoneFilter === ALL_ZONES_VALUE ? "ring-2 ring-primary" : ""
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold">Todas las zonas</span>
+              <span className="badge badge-outline">Ver todo</span>
+            </div>
+            <div className="mt-3 text-3xl font-extrabold tabular-nums">
+              {(modo === "nuevas" ? nuevasHoy.length : activasHoy.length).toLocaleString("es-AR")}
+            </div>
+            <div className="mt-1 text-xs text-base-content/60">
+              Total del día seleccionado.
+            </div>
+          </button>
+
+          {zoneCounters.map((zone) => {
+            const selected = effectiveZoneFilter === zone.label || effectiveZoneFilter === zone.key;
+
+            return (
+              <button
+                key={zone.key}
+                type="button"
+                onClick={() => handleZoneChange(zone.label)}
+                className={`p-4 text-left transition border shadow-sm rounded-2xl bg-base-100 border-base-300 hover:bg-base-200 ${
+                  selected ? "ring-2 ring-primary" : ""
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">{zone.label}</span>
+                  <span className={selected ? "badge badge-primary" : "badge badge-outline"}>
+                    {selected ? "Activa" : "Filtrar"}
+                  </span>
+                </div>
+                <div className="mt-3 text-3xl font-extrabold tabular-nums">
+                  {zone.total.toLocaleString("es-AR")}
+                </div>
+                <div className="mt-1 text-xs text-base-content/60">
+                  {zone.sinAsignar.toLocaleString("es-AR")} sin asignar.
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* STATS */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -446,6 +613,7 @@ export default function ConversacionesHoy({
                 <tr>
                   <th className="w-12">#</th>
                   <th className="min-w-[160px]">Número</th>
+                  <th className="min-w-[140px]">Zona</th>
                   <th className="min-w-[160px]">Vendedor</th>
                   <th className="min-w-[120px]">1er Inbound</th>
                   <th className="min-w-[120px]">Created</th>
@@ -456,7 +624,7 @@ export default function ConversacionesHoy({
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={7} className="opacity-70">
+                    <td colSpan={8} className="opacity-70">
                       Cargando…
                     </td>
                   </tr>
@@ -464,7 +632,7 @@ export default function ConversacionesHoy({
 
                 {!loading && pagedRows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="opacity-70">
+                    <td colSpan={8} className="opacity-70">
                       Sin resultados para el día seleccionado.
                     </td>
                   </tr>
@@ -481,11 +649,23 @@ export default function ConversacionesHoy({
                     const inboundStr = c.lastInboundAt?.toDate
                       ? format(c.lastInboundAt.toDate(), "HH:mm:ss")
                       : "-";
+                    const zone = getConversationZone(c, zones);
+                    const phoneId = getConversationPhoneId(c);
 
                     return (
                       <tr key={c.id} className="hover">
                         <td>{(currentPage - 1) * pageSize + i + 1}</td>
                         <td className="font-mono">{c.contactId || "-"}</td>
+                        <td>
+                          <span className="badge badge-outline">
+                            {zone?.label || "—"}
+                          </span>
+                          {phoneId ? (
+                            <div className="mt-1 font-mono text-[10px] opacity-50">
+                              {phoneId}
+                            </div>
+                          ) : null}
+                        </td>
                         <td>
                           {c.assignedToName ? (
                             <span className="badge badge-ghost">
@@ -520,7 +700,8 @@ export default function ConversacionesHoy({
               <span className="opacity-70">
                 Mostrando <b>{pagedRows.length}</b> de <b>{rows.length}</b> •
                 Página <b>{currentPage}</b> de <b>{totalPages}</b> •{" "}
-                {modo === "nuevas" ? "Nuevas" : "Activas"} del <b>{dateStr}</b>
+                {modo === "nuevas" ? "Nuevas" : "Activas"} del <b>{dateStr}</b> • Zona{" "}
+                <b>{selectedZoneLabel}</b>
               </span>
 
               <div className="flex flex-wrap items-center gap-2 justify-start sm:justify-end">

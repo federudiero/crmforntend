@@ -477,7 +477,7 @@ export default function VendorDetailPanel({ vendorUid, onBack }) {
   }, [db, vendorUid, convsFiltered]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br via-amber-50 to-orange-100 from-slate-50">
+    <div className="min-h-screen app-shell">
       <div className="p-6 mx-auto space-y-8 max-w-7xl">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -490,7 +490,7 @@ export default function VendorDetailPanel({ vendorUid, onBack }) {
               {vendor?.owner && <> · Nombre: <b>{vendor.owner}</b></>}
               {" · Estado: "}
               <span
-                className={`px-2 py-0.5 text-xs rounded-full ${calcOnline(vendor) ? "text-green-700 bg-green-100" : "text-red-600 bg-red-100"}`}
+                className={`px-2 py-0.5 text-xs rounded-full ${calcOnline(vendor) ? "text-primary bg-primary/15" : "text-red-600 bg-red-100"}`}
                 title={vendor?.lastSeen ? `Visto: ${new Date(tsToMs(vendor.lastSeen)).toLocaleString()}` : undefined}
               >
                 {calcOnline(vendor) ? "Online" : "Offline"}
@@ -698,7 +698,7 @@ export default function VendorDetailPanel({ vendorUid, onBack }) {
                           return ms ? new Date(ms).toLocaleString() : "—";
                         })()}
                       </div>
-                      <span className="inline-block px-2 py-1 mt-1 text-xs text-green-700 bg-green-100 rounded-full">Vendido</span>
+                      <span className="inline-block px-2 py-1 mt-1 text-xs rounded-full text-primary bg-primary/15">Vendido</span>
                     </div>
                   </li>
                 ))}
@@ -711,7 +711,7 @@ export default function VendorDetailPanel({ vendorUid, onBack }) {
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-xl font-bold text-slate-800">🏷️ Etiquetas</h3>
             <button
-              className="px-4 py-2 text-white shadow bg-gradient-to-r from-green-500 to-green-600 rounded-xl"
+              className="px-4 py-2 text-white shadow bg-gradient-to-r from-primary to-secondary rounded-xl"
               onClick={exportEtiquetas}
             >
               Exportar CSV
@@ -731,7 +731,7 @@ export default function VendorDetailPanel({ vendorUid, onBack }) {
               <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 max-h-[360px] overflow-y-auto pr-1">
                 {entries.sort((a,b)=>b[1]-a[1]).map(([k,v]) => (
                   <div key={k} className="p-4 bg-white border rounded-xl hover:bg-slate-50">
-                    <div className="text-3xl font-extrabold text-green-600">{v}</div>
+                    <div className="text-3xl font-extrabold text-primary">{v}</div>
                     <div className="mt-1 text-sm break-words text-slate-700">{k}</div>
                   </div>
                 ))}

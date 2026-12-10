@@ -185,12 +185,12 @@ export default function ConversationsList({
         background: color-mix(in oklab, var(--color-primary) 18%, var(--color-base-100));
       }
 
-      /* ✅ Mis chats (asignados a mí): más notorios */
+      /* Mis chats (asignados a mí): más notorios */
       .wa-row.wa-mine {
-        background: color-mix(in oklab, var(--color-success) 14%, var(--color-base-100));
+        background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100));
       }
       .wa-row.wa-mine:hover {
-        background: color-mix(in oklab, var(--color-success) 18%, var(--color-base-200));
+        background: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-200));
       }
       .wa-row.wa-mine::after{
         content:"";
@@ -227,7 +227,7 @@ export default function ConversationsList({
         color: color-mix(in oklab, var(--color-base-content) 60%, var(--color-base-100));
       }
 
-      /* ✅ Acciones secundarias: aparecen al hover en desktop */
+      /* Acciones secundarias: aparecen al hover en desktop */
       .wa-actions { opacity: 0; transition: opacity .15s ease; }
       .wa-row:hover .wa-actions { opacity: 1; }
       @media (max-width: 768px) {
@@ -250,7 +250,7 @@ export default function ConversationsList({
   const [tab, setTab] = useState("todos"); // todos | mios | fav | etiquetas
   const [selectedLabel, setSelectedLabel] = useState("__all__");
 
-  // ✅ Filtros rápidos arriba (WhatsApp-like)
+  // ✅ Filtros rápidos arriba (compacto)
   // all | unassigned | unread
   const [quickFilter, setQuickFilter] = useState("all");
 
@@ -287,7 +287,7 @@ export default function ConversationsList({
   }, [search]);
 
   // ==================================================
-  // ✅ Scroll restore tipo WhatsApp
+  // ✅ Scroll restore tipo conversación
   // ==================================================
   const listScrollRef = useRef(null);
   const scrollSaveRafRef = useRef(0);
@@ -1746,7 +1746,7 @@ export default function ConversationsList({
                 const isMine = !!assignedToMe;
                 const lockedByOther = isLockedByOther(c);
 
-                // ✅ No leído (WhatsApp-like)
+                // ✅ No leído (compacto)
                 const showNew = !isActive && isUnread(c);
 
                 return (

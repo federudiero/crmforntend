@@ -1,5 +1,5 @@
 // src/chatwindow/ChatWindow.jsx
-import React, { useEffect, useLayoutEffect,  useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { arrayRemove, arrayUnion, doc, updateDoc, deleteDoc } from "firebase/firestore";
 
@@ -52,9 +52,9 @@ export default function ChatWindow({ conversationId, onBack }) {
     const audioInputRef = useRef(null);
     const docInputRef = useRef(null);
 
-    // ---- scroll (WhatsApp-like) ----
+    // ---- scroll (compacto) ----
     const initialScrollDoneRef = useRef(false);
-    const restoreScrollTopRef = useRef(null); // number | null
+    const restoreScrollTopRef = useRef(null);
     const lastMsgIdRef = useRef(null);
 
     // when prepending older messages, preserve viewport position
@@ -83,7 +83,7 @@ export default function ChatWindow({ conversationId, onBack }) {
     const [selectedDoc, setSelectedDoc] = useState(null);
 
     // reply + edit
-    const [replyTo, setReplyTo] = useState(null); // {id,type,textPreview}
+    const [replyTo, setReplyTo] = useState(null);
     const [editingMessageId, setEditingMessageId] = useState(null);
     const [editingText, setEditingText] = useState("");
 
@@ -98,7 +98,7 @@ export default function ChatWindow({ conversationId, onBack }) {
 
     const contact = useContact(conversationId);
 
-    const {  tagsData, getLabel } = useLabels();
+    const { tagsData, getLabel } = useLabels();
     const { msgs, hasMoreMessages } = useConversationMessages({
         conversationId,
         canRead,
@@ -185,7 +185,7 @@ export default function ChatWindow({ conversationId, onBack }) {
         };
     }, [conversationId, tab]);
 
-    // comportamiento tipo WhatsApp:
+    // comportamiento tipo CRM:
     // - al abrir chat: restaura scroll guardado, si no hay => baja al final
     // - si cargás mensajes viejos: mantiene la vista (no salta)
     // - si llegan mensajes nuevos: baja solo si estabas cerca del final
@@ -223,7 +223,7 @@ export default function ChatWindow({ conversationId, onBack }) {
         const lastId = msgs?.[msgs.length - 1]?.id || null;
         if (lastId && lastId !== lastMsgIdRef.current) {
             const distanceToBottom = el.scrollHeight - (el.scrollTop + el.clientHeight);
-            const nearBottom = distanceToBottom < 140; // px
+            const nearBottom = distanceToBottom < 140;
             if (nearBottom) el.scrollTop = el.scrollHeight + 9999;
             lastMsgIdRef.current = lastId;
         }
@@ -294,6 +294,7 @@ export default function ChatWindow({ conversationId, onBack }) {
         });
         requestAnimationFrame(() => textareaRef.current?.focus());
     };
+
     const cancelReplyTo = () => setReplyTo(null);
 
     // -------- edit/delete outgoing --------
@@ -302,6 +303,7 @@ export default function ChatWindow({ conversationId, onBack }) {
         setEditingText(getVisibleText(m));
         setEditingMessageId(m.id);
     };
+
     const cancelEditMessage = () => {
         setEditingMessageId(null);
         setEditingText("");
@@ -347,12 +349,14 @@ export default function ChatWindow({ conversationId, onBack }) {
         if (f) setSelectedImage(f);
         setShowAttachMenu(false);
     };
+
     const onPickAudio = (e) => {
         const f = e.target.files?.[0];
         e.target.value = "";
         if (f) setSelectedAudio(f);
         setShowAttachMenu(false);
     };
+
     const onPickDocument = (e) => {
         const f = e.target.files?.[0];
         e.target.value = "";
@@ -413,6 +417,118 @@ export default function ChatWindow({ conversationId, onBack }) {
             }
         } finally {
             setSending(false);
+        }
+    };
+
+    // -------- send location link --------
+    const sendLocationLink = async ({ link, label }) => {
+        const safeLink = String(link || "").trim();
+        const safeLabel = String(label || "Ubicación").trim() || "Ubicación";
+
+        if (!safeLink || !conversationId || !canWrite) return;
+
+        const body = `📍 ${safeLabel}\n${safeLink}`;
+
+        const lastInboundAt =
+            convMeta?.lastInboundAt ??
+            convMeta?.lastInboundMessageAt ??
+            convMeta?.lastMessageInboundAt ??
+            convMeta?.lastMessageAt;
+
+        const outside = isOutside24h(lastInboundAt);
+
+        const sellerUser = {
+            alias: convMeta?.assignedToName || "",
+            name: user?.displayName || user?.name || "",
+            email: user?.email || "",
+        };
+
+        const sellerName = getSellerDisplayName(sellerUser);
+
+        const rawWebhookSnapshot = (() => {
+            try {
+                for (const m of msgs) {
+                    if (!isOutgoingMessage(m, user) && (m?.rawWebhookSnapshot || m?.raw)) {
+                        return m.rawWebhookSnapshot || m.raw;
+                    }
+                }
+                return null;
+            } catch {
+                return null;
+            }
+        })();
+
+        try {
+            setSending(true);
+
+            if (outside) {
+                const templatePayload = buildReengageTemplate({
+                    contact,
+                    sellerUser,
+                    rawWebhookSnapshot,
+                    freeText: body,
+                });
+
+                const tplRes = await sendMessage({
+                    to: String(conversationId),
+                    conversationId,
+                    sellerName,
+                    template: templatePayload,
+                });
+
+                logWaSendOutcome(
+                    "location-template",
+                    tplRes,
+                    { template: templatePayload },
+                    { conversationId, outside, sellerName }
+                );
+
+                const serverConvId = tplRes?.results?.[0]?.to;
+                if (serverConvId && serverConvId !== conversationId) {
+                    navigate(`/home/${encodeURIComponent(serverConvId)}`, { replace: true });
+                }
+
+                if (tplRes?.ok === false) {
+                    const code = tplRes?.results?.[0]?.error?.error?.code || tplRes?.results?.[0]?.error?.code;
+                    throw new Error(`No se pudo enviar la ubicación.\nCódigo: ${code || "desconocido"}`);
+                }
+            } else {
+                const res = await sendMessage({
+                    to: String(conversationId),
+                    conversationId,
+                    sellerName,
+                    text: body,
+                    ...(replyTo
+                        ? { replyTo: { id: replyTo.id, type: replyTo.type, text: replyTo.textPreview } }
+                        : {}),
+                });
+
+                logWaSendOutcome(
+                    "location-text",
+                    res,
+                    { text: body },
+                    { conversationId, outside, sellerName }
+                );
+
+                const serverConvId = res?.results?.[0]?.to;
+                if (serverConvId && serverConvId !== conversationId) {
+                    navigate(`/home/${encodeURIComponent(serverConvId)}`, { replace: true });
+                }
+
+                if (res?.ok === false) {
+                    const code = res?.results?.[0]?.error?.error?.code || res?.results?.[0]?.error?.code;
+                    throw new Error(`No se pudo enviar la ubicación.\nCódigo: ${code || "desconocido"}`);
+                }
+            }
+
+            requestAnimationFrame(() => {
+                const el = viewportRef.current;
+                if (el) el.scrollTo({ top: el.scrollHeight + 9999, behavior: "smooth" });
+            });
+        } finally {
+            setSending(false);
+            setReplyTo(null);
+            setShowAttachMenu(false);
         }
     };
 
@@ -513,6 +629,7 @@ export default function ChatWindow({ conversationId, onBack }) {
                     if (serverConvId && serverConvId !== conversationId) {
                         navigate(`/home/${encodeURIComponent(serverConvId)}`, { replace: true });
                     }
+
                     if (textRes?.ok === false) {
                         const code = textRes?.results?.[0]?.error?.error?.code || textRes?.results?.[0]?.error?.code;
                         alert(`No se pudo enviar el texto.\nCódigo: ${code || "desconocido"}`);
@@ -541,18 +658,19 @@ export default function ChatWindow({ conversationId, onBack }) {
             if (hasAudio && audioToSend) {
                 setSending(true);
                 const dest = `uploads/${conversationId}/${Date.now()}_${audioToSend.name}`;
-              const { url } = await uploadFile(audioToSend, dest, {
-  allowed: [
-    "audio/mpeg",
-    "audio/ogg",
-    "audio/ogg;codecs=opus",
-    "audio/mp4",
-    "audio/webm",
-    "audio/webm;codecs=opus",
-    "audio/wav",
-    "audio/aac",
-  ],
-});
+                const { url } = await uploadFile(audioToSend, dest, {
+                    allowed: [
+                        "audio/mpeg",
+                        "audio/ogg",
+                        "audio/ogg;codecs=opus",
+                        "audio/mp4",
+                        "audio/webm",
+                        "audio/webm;codecs=opus",
+                        "audio/wav",
+                        "audio/aac",
+                    ],
+                });
+
                 const res = await sendMessage({
                     to: String(conversationId),
                     conversationId,
@@ -670,8 +788,8 @@ export default function ChatWindow({ conversationId, onBack }) {
     };
 
     return (
-        <div className="flex items-stretch w-full h-full overflow-hidden bg-[var(--root-bg)] text-base-content">
-            <div className="flex flex-col w-full h-full min-h-0 overflow-hidden bg-[var(--root-bg)] text-base-content">
+        <div className="flex items-stretch w-full h-full overflow-hidden bg-base-200 text-base-content">
+            <div className="flex flex-col w-full h-full min-h-0 overflow-hidden bg-base-200 text-base-content">
                 <ChatHeader
                     conversationId={conversationId}
                     onBack={onBack}
@@ -692,7 +810,7 @@ export default function ChatWindow({ conversationId, onBack }) {
                     setText={setText}
                 />
 
-                <section className="flex flex-col flex-1 min-h-0 bg-[var(--root-bg)] text-base-content">
+                <section className="flex flex-col flex-1 min-h-0 bg-base-200 text-base-content">
                     <ChatTabs tab={tab} setTab={setTab} />
 
                     {tab === "chat" ? (
@@ -715,7 +833,7 @@ export default function ChatWindow({ conversationId, onBack }) {
                             setImagePreviewUrl={setImagePreviewUrl}
                         />
                     ) : (
-                        <main className="flex-1 px-3 py-3 overflow-y-auto md:px-4 md:py-4 bg-[var(--root-bg)]">
+                        <main className="flex-1 px-3 py-3 overflow-y-auto md:px-4 md:py-4 chat-messages-canvas">
                             <ChatDestacadosPanel chatId={conversationId} />
                         </main>
                     )}
@@ -733,6 +851,7 @@ export default function ChatWindow({ conversationId, onBack }) {
                     sending={sending}
                     setSending={setSending}
                     doSend={doSend}
+                    onSendLocation={sendLocationLink}
                     replyTo={replyTo}
                     cancelReplyTo={cancelReplyTo}
                     selectedImage={selectedImage}
@@ -772,7 +891,13 @@ export default function ChatWindow({ conversationId, onBack }) {
 
             <ImagePreviewModal url={imagePreviewUrl} onClose={() => setImagePreviewUrl(null)} />
 
-            <TagsModal open={showTags} onClose={() => setShowTags(false)} tagsData={tagsData} selectedSlugs={convSlugs} onPick={toggleLabel} />
+            <TagsModal
+                open={showTags}
+                onClose={() => setShowTags(false)}
+                tagsData={tagsData}
+                selectedSlugs={convSlugs}
+                onPick={toggleLabel}
+            />
 
             <CombosModal
                 open={showCombos}

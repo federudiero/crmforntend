@@ -76,7 +76,7 @@ export default function ChatHeader({
 
     return (
         <header className="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur text-base-content">
-            {/* ✅ WhatsApp-like: UNA sola fila, bien finita */}
+            {/* Header compacto */}
             <div className="flex items-center justify-between h-12 gap-2 px-2 md:h-14 md:px-3">
                 {/* IZQUIERDA */}
                 <div className="flex items-center min-w-0 gap-2">
@@ -103,7 +103,7 @@ export default function ChatHeader({
                             {headerNumber}
                         </div>
 
-                        {/* “visto/online” con tu PresenceBadge (estilo WhatsApp) */}
+                        {/* Estado de presencia */}
                         <div className="text-[11px] md:text-xs opacity-60 truncate">
                             <PresenceBadge
                                 conversationId={conversationId}
@@ -119,7 +119,7 @@ export default function ChatHeader({
                     <button
                         className={
                             "btn btn-circle btn-xs md:btn-sm " +
-                            (isSold ? "btn-success" : "btn-ghost")
+                            (isSold ? "btn-primary" : "btn-ghost")
                         }
                         onClick={toggleSold}
                         disabled={!canWrite || savingSold}
@@ -129,7 +129,7 @@ export default function ChatHeader({
                         <CheckCircle2 className="w-4 h-4" />
                     </button>
 
-                    {/* StagePicker compacto (si querés aún más WhatsApp: lo metemos al menú) */}
+                    {/* Selector de etapa */}
                     <div className="hidden sm:block">
                         <StagePicker
                             conversationId={conversationId}
@@ -156,7 +156,7 @@ export default function ChatHeader({
                                 <span>Acciones</span>
                             </li>
 
-                            {/* Stage en menú para que quede más WhatsApp */}
+                            {/* Selector de etapa en menú móvil */}
                             <li className="sm:hidden">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs opacity-70">Etapa</span>
@@ -208,7 +208,7 @@ export default function ChatHeader({
 
                             <li>
                                 <button
-                                    className={"gap-2 " + (isSold ? "text-success" : "")}
+                                    className={"gap-2 " + (isSold ? "text-primary" : "")}
                                     onClick={toggleSold}
                                     disabled={!canWrite || savingSold}
                                     type="button"

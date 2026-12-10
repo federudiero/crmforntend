@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Mic, Square as StopIcon, X } from "lucide-react";
+import { Mic, Square as StopIcon, X, Send, Trash2 } from "lucide-react";
 import { uploadFile } from "../services/storage";
 import { sendMessage } from "../services/api";
 
@@ -84,6 +84,8 @@ export default function AudioRecorderButton({
   const [elapsed, setElapsed] = useState(0);
   const [permissionError, setPermissionError] = useState(null);
 
+  const disabled = !canWrite || busy;
+
   useEffect(() => {
     return () => {
       stopInternal(false);
@@ -93,7 +95,20 @@ export default function AudioRecorderButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const disabled = !canWrite || busy;
+  useEffect(() => {
+    if (!recording) return;
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        stopInternal(false);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording]);
 
   const formatElapsed = (s) => {
     const mm = String(Math.floor(s / 60)).padStart(2, "0");
@@ -127,6 +142,7 @@ export default function AudioRecorderButton({
 
   async function startInternal() {
     if (disabled || recording) return;
+
     if (!navigator.mediaDevices?.getUserMedia) {
       showError("Este navegador no soporta grabación de audio.");
       return;
@@ -138,6 +154,7 @@ export default function AudioRecorderButton({
 
     try {
       const picked = pickSupportedAudioConfig();
+
       if (!picked) {
         showError("Este navegador no soporta grabación de audio con MediaRecorder.");
         return;
@@ -158,6 +175,7 @@ export default function AudioRecorderButton({
       mediaRef.current = mr;
       chunksRef.current = [];
       startedAtRef.current = Date.now();
+
       recordingMimeRef.current = mr.mimeType || picked.mimeType || "";
       recordingExtRef.current =
         extFromMime(recordingMimeRef.current || picked.mimeType || picked.ext);
@@ -190,7 +208,7 @@ export default function AudioRecorderButton({
         if (reason !== "send") return;
 
         if (durationMs < MIN_RECORD_MS) {
-          showError("El audio es demasiado corto. Mantené presionado un poco más.");
+          showError("El audio es demasiado corto. Grabá al menos un segundo.");
           return;
         }
 
@@ -207,6 +225,7 @@ export default function AudioRecorderButton({
       };
 
       mr.start(250);
+
       setElapsed(0);
       setRecording(true);
 
@@ -258,6 +277,7 @@ export default function AudioRecorderButton({
     if (!blob || !conversationId) return;
 
     setBusy(true);
+
     try {
       const exactMime = String(meta.mimeType || blob.type || "audio/webm").trim();
       const normalizedMime = baseMime(exactMime) || "audio/webm";
@@ -309,30 +329,24 @@ export default function AudioRecorderButton({
     }
   }
 
-  const handlePointerDown = (e) => {
+  const handleMainButtonClick = (e) => {
     e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+
+    if (disabled) return;
+
+    if (recording) {
+      stopInternal(true);
+      return;
+    }
+
     startInternal();
   };
 
-  const handlePointerUp = (e) => {
-    e.preventDefault();
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
-    if (recording) stopInternal(true);
-  };
-
-  const handlePointerCancel = (e) => {
-    e.preventDefault();
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
-    if (recording) stopInternal(false);
-  };
-
-  const baseBtn =
-    iconOnly ? "btn btn-circle btn-sm" : "btn btn-sm rounded-full px-3";
+  const baseBtn = iconOnly ? "btn btn-circle btn-sm" : "btn btn-sm rounded-full px-3";
 
   const colorBtn = recording
-    ? "bg-red-600 text-white hover:bg-red-700 border border-red-700"
-    : "bg-white text-black hover:bg-[#F1FAF3] border border-[#CDEBD6]";
+    ? "bg-error text-error-content hover:bg-error/90 border border-error"
+    : "bg-base-100 text-base-content hover:bg-base-200 border border-base-300";
 
   return (
     <div className="relative flex items-center">
@@ -340,41 +354,78 @@ export default function AudioRecorderButton({
         type="button"
         disabled={disabled}
         className={`${baseBtn} ${colorBtn} ${className}`}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
+        onClick={handleMainButtonClick}
         onContextMenu={(e) => e.preventDefault()}
-        title={
-          recording
-            ? "Soltá para enviar, cancelá para descartar"
-            : "Mantené presionado para grabar"
-        }
-        aria-label="Grabar audio"
+        title={recording ? "Enviar audio" : "Grabar audio"}
+        aria-label={recording ? "Enviar audio" : "Grabar audio"}
       >
         {recording ? <StopIcon className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
         {!iconOnly && !recording && <span className="ml-1 text-xs">Audio</span>}
       </button>
 
       {recording && (
-        <div className="absolute -top-8 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-black/80 px-2 py-1 text-[10px] text-white">
-          <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-          <span>Grabando… {formatElapsed(elapsed)}</span>
-          <button
-            type="button"
-            className="ml-1"
-            onClick={(e) => {
-              e.preventDefault();
-              stopInternal(false);
-            }}
-            title="Cancelar"
-          >
-            <X className="w-3 h-3" />
-          </button>
+        <div className="fixed left-1/2 bottom-24 z-[9999] w-[calc(100vw-24px)] max-w-md -translate-x-1/2">
+          <div className="flex items-center justify-between gap-3 px-3 py-3 border shadow-2xl rounded-2xl border-base-300 bg-base-100">
+            <div className="flex items-center min-w-0 gap-2">
+              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold leading-tight">
+                  Grabando audio
+                </div>
+                <div className="text-xs opacity-70">
+                  {formatElapsed(elapsed)} · Esc para cancelar
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                className="gap-1 btn btn-ghost btn-sm"
+                onClick={(e) => {
+                  e.preventDefault();
+                  stopInternal(false);
+                }}
+                disabled={busy}
+                title="Cancelar audio"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span className="hidden sm:inline">Cancelar</span>
+              </button>
+
+              <button
+                type="button"
+                className="gap-1 btn btn-primary btn-sm"
+                onClick={(e) => {
+                  e.preventDefault();
+                  stopInternal(true);
+                }}
+                disabled={busy}
+                title="Enviar audio"
+              >
+                <Send className="w-4 h-4" />
+                <span>Enviar</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm btn-circle sm:hidden"
+                onClick={(e) => {
+                  e.preventDefault();
+                  stopInternal(false);
+                }}
+                disabled={busy}
+                title="Cerrar y cancelar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
       {permissionError && (
-        <div className="absolute z-50 max-w-xs px-2 py-1 text-xs text-white -translate-x-1/2 bg-red-600 rounded-md shadow-lg -top-16 left-1/2">
+        <div className="absolute z-50 max-w-xs px-2 py-1 text-xs -translate-x-1/2 rounded-md shadow-lg text-error-content bg-error -top-16 left-1/2">
           {permissionError}
         </div>
       )}

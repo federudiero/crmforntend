@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ThemeToggle from "./ThemeToggle.jsx";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
@@ -52,22 +53,19 @@ export default function Login() {
   };
 
   return (
-    <div
-      className="relative flex items-center justify-center w-full min-h-screen p-6 bg-center bg-cover text-slate-100"
-      style={{
-        backgroundImage:
-          "url('https://res.cloudinary.com/doxadkm4r/image/upload/v1763408194/forest-7601671_1920_c5theu.jpg')",
-      }}
-    >
-      <div className="absolute inset-0 bg-slate-950/70" />
+    <div className="relative flex items-center justify-center w-full min-h-screen p-6 overflow-hidden app-shell text-base-content">
+      <div className="absolute z-20 top-4 right-4">
+        <ThemeToggle />
+      </div>
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_20%_10%,rgba(124,140,248,0.20),transparent_26rem),radial-gradient(circle_at_82%_4%,rgba(56,189,248,0.14),transparent_24rem)]" />
 
       <form
         onSubmit={submit}
-        className="relative z-10 w-full max-w-md border shadow-2xl rounded-2xl backdrop-blur-xl border-white/10 bg-white/5"
+        className="relative z-10 w-full max-w-md overflow-hidden border shadow-2xl rounded-3xl border-base-300 bg-base-100/85 backdrop-blur-xl"
       >
         <div className="px-6 pt-6 pb-4">
           <div className="flex items-center gap-3">
-            <div className="relative w-10 h-10 overflow-hidden shadow-md rounded-xl">
+            <div className="relative flex items-center justify-center overflow-hidden border shadow-md w-11 h-11 rounded-2xl border-base-300 bg-base-200">
               <img
                 src="/icono.jpg"
                 alt="Logo CRM"
@@ -75,20 +73,21 @@ export default function Login() {
               />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">CRM</h1>
+              <h1 className="text-2xl font-bold tracking-tight">CRM Comercial</h1>
+              <p className="text-xs opacity-60">Panel de atención y ventas</p>
             </div>
           </div>
         </div>
 
         <div className="px-6">
-          <label className="text-sm font-medium text-slate-200">Email</label>
+          <label className="text-sm font-medium opacity-80">Email</label>
           <div className="relative mt-1">
             <div className="absolute inset-y-0 flex items-center pointer-events-none left-3">
-              <span className="text-slate-400">✉️</span>
+              <span className="opacity-60">✉️</span>
             </div>
             <input
               type="email"
-              className="w-full py-2.5 pl-10 pr-3 rounded-xl border outline-none transition border-white/10 bg-white/5 text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-400/50 focus:border-cyan-400/40"
+              className="w-full pl-10 input input-bordered bg-base-200/80 border-base-300 focus:border-primary focus:outline-none"
               placeholder="tu@email.com"
               autoFocus
               autoComplete="email"
@@ -98,16 +97,16 @@ export default function Login() {
           </div>
 
           <div className="mt-4">
-            <label className="text-sm font-medium text-slate-200">
+            <label className="text-sm font-medium opacity-80">
               Contraseña
             </label>
             <div className="relative flex items-center mt-1">
               <div className="absolute inset-y-0 flex items-center pointer-events-none left-3">
-                <span className="text-slate-400">🔒</span>
+                <span className="opacity-60">🔒</span>
               </div>
               <input
                 type={show ? "text" : "password"}
-                className="w-full py-2.5 pl-10 pr-12 rounded-xl border outline-none transition border-white/10 bg-white/5 text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-fuchsia-400/50 focus:border-fuchsia-400/40"
+                className="w-full pl-10 pr-12 input input-bordered bg-base-200/80 border-base-300 focus:border-primary focus:outline-none"
                 placeholder="••••••••"
                 autoComplete="current-password"
                 value={password}
@@ -117,15 +116,15 @@ export default function Login() {
                 type="button"
                 onClick={() => setShow((s) => !s)}
                 title={show ? "Ocultar contraseña" : "Mostrar contraseña"}
-                className="absolute right-2 inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg text-slate-300 transition hover:text-white hover:bg-white/10"
+                className="absolute right-2 inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg opacity-70 transition hover:opacity-100 hover:bg-base-300"
               >
-                {show ? "🙈" : "👁️"}
+                {show ? "Ocultar" : "Ver"}
               </button>
             </div>
           </div>
 
           {err && (
-            <div className="px-3 py-2 mt-4 text-sm text-red-200 border border-red-500/40 bg-red-500/10 rounded-xl">
+            <div className="px-3 py-2 mt-4 text-sm border alert alert-error rounded-xl">
               {err}
             </div>
           )}
@@ -133,30 +132,11 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 mt-5 mb-6 font-semibold text-white rounded-xl bg-black shadow-lg shadow-fuchsia-500/20 transition focus:outline-none focus:ring-2 focus:ring-white/40 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full mt-5 mb-6 btn btn-primary"
           >
             {loading ? (
               <span className="inline-flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 animate-spin"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                  />
-                </svg>
+                <span className="loading loading-spinner loading-sm" />
                 Ingresando…
               </span>
             ) : (
@@ -165,7 +145,7 @@ export default function Login() {
           </button>
         </div>
 
-        <div className="w-full h-2 rounded-b-2xl bg-gradient-to-r from-fuchsia-500 to-cyan-500" />
+        <div className="w-full h-1.5 bg-gradient-to-r from-primary via-secondary to-accent" />
       </form>
     </div>
   );

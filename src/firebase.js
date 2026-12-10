@@ -1,3 +1,4 @@
+// src/firebase.js
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore, doc, setDoc, updateDoc, arrayUnion, getDoc } from "firebase/firestore";
@@ -17,10 +18,11 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-// RTDB (para presencia por conversación)
+
+// RTDB para presencia por conversación.
 export const rtdb = getDatabase(app);
 
-// Storage con try/catch (no rompe si no hay bucket)
+// Storage con try/catch para que un bucket mal configurado no deje el CRM en pantalla negra.
 let storage = null;
 try {
   if (firebaseConfig.storageBucket) {
@@ -38,49 +40,60 @@ export { storage };
 // =============================
 export const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
 
-/** Asegura que /sw.js esté registrado antes de FCM */
+/**
+ * Registra /sw.js únicamente para notificaciones.
+ * No cachea index.html ni assets de Vite para evitar que usuarios queden pegados a versiones viejas.
+ */
 async function ensureServiceWorker() {
   try {
+    if (!("serviceWorker" in navigator)) return null;
+
     const existing = await navigator.serviceWorker.getRegistration("/sw.js");
-    if (!existing) {
-      await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-    }
-  } catch (e) {
-    console.warn("SW registro/ready falló:", e?.message || e);
+    const registration = existing || (await navigator.serviceWorker.register("/sw.js", { scope: "/" }));
+
+    await navigator.serviceWorker.ready;
+    return registration;
+  } catch (error) {
+    console.warn("SW registro/ready falló:", error?.message || error);
+    return null;
   }
 }
 
-/** messagingPromise: inicializa FCM si el navegador lo soporta */
+/** messagingPromise: inicializa FCM si el navegador lo soporta. */
 export const messagingPromise = (async () => {
   try {
-    await ensureServiceWorker();
-
     const supported = await isSupported();
     if (!supported) {
       console.warn("FCM no soportado por este navegador");
       return null;
     }
 
+    await ensureServiceWorker();
+
     const messaging = getMessaging(app);
 
-    // Listener de mensajes foreground (log base; tu UI puede añadir toasts)
+    // Listener de mensajes foreground. Tu UI puede añadir toasts encima de esto.
     onMessage(messaging, (payload) => {
       console.log("FCM foreground message", payload);
     });
 
     return messaging;
-  } catch (e) {
-    console.warn("Fallo inicializando FCM:", e?.message || e);
+  } catch (error) {
+    console.warn("Fallo inicializando FCM:", error?.message || error);
     return null;
   }
 })();
 
-/** Pide permiso, obtiene token y lo guarda en users/{uid}/meta/push.tokens */
+/** Pide permiso, obtiene token y lo guarda en users/{uid}/meta/push.tokens. */
 export async function ensurePushToken() {
   try {
     const user = auth.currentUser;
     if (!user) return null;
+
+    if (!("Notification" in window)) {
+      console.warn("Este navegador no soporta Notification API");
+      return null;
+    }
 
     const perm = await Notification.requestPermission();
     if (perm !== "granted") return null;
@@ -93,13 +106,14 @@ export async function ensurePushToken() {
       return null;
     }
 
-    const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+    const reg = await ensureServiceWorker();
     const token = await getToken(messaging, {
       vapidKey: VAPID_KEY,
       serviceWorkerRegistration: reg || (await navigator.serviceWorker.ready),
     });
+
     if (!token) {
-      console.log("No se obtuvo token FCM (usuario no concedió permiso)");
+      console.log("No se obtuvo token FCM");
       return null;
     }
 
@@ -110,18 +124,20 @@ export async function ensurePushToken() {
     } else {
       await updateDoc(ref, { tokens: arrayUnion(token), updatedAt: Date.now() });
     }
-    console.log("[FCM] token ok:", token.slice(0, 10) + "…");
+
+    console.log("[FCM] token ok:", `${token.slice(0, 10)}…`);
     return token;
-  } catch (err) {
-    console.warn("[FCM] token error:", err?.message || err);
+  } catch (error) {
+    console.warn("[FCM] token error:", error?.message || error);
     return null;
   }
 }
 
-/** Suscripción opcional para manejar UI cuando llegan mensajes en foreground */
+/** Suscripción opcional para manejar UI cuando llegan mensajes en foreground. */
 export async function listenForegroundMessages(onNotify) {
   const messaging = await messagingPromise;
   if (!messaging) return () => {};
+
   const unsub = onMessage(messaging, (payload) => {
     const n = payload.notification || {};
     const d = payload.data || {};
@@ -131,5 +147,6 @@ export async function listenForegroundMessages(onNotify) {
       conversationId: d.conversationId || d.convId || null,
     });
   });
+
   return unsub;
 }

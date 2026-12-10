@@ -27,6 +27,10 @@ export async function sendMessage({
   fromWaPhoneId,
   phoneId,
 }) {
+  throw new Error("El CRM ahora es solo de estadísticas. Respondé desde WhatsApp Business.");
+
+  // Se conserva el contrato anterior como referencia, pero la guarda superior impide reactivar envíos.
+  // eslint-disable-next-line no-unreachable
   const payload = { to, conversationId };
 
   if (text) payload.text = text;
@@ -73,6 +77,10 @@ export async function sendTemplate({
   v2,
   v3,
 }) {
+  throw new Error("Envíos de plantillas deshabilitados: usá WhatsApp Business.");
+
+  // Se conserva el contrato anterior como referencia, pero la guarda superior impide reactivar envíos.
+  // eslint-disable-next-line no-unreachable
   const payload = {
     phone,
     templateName,

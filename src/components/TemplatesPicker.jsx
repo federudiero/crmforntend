@@ -17,7 +17,7 @@ export default function TemplatesPicker({
   mode = "modal", // "modal" centrado | "panel" anclado
 
   // 🔽 NUEVO: personalización del botón disparador
-  buttonClassName = "text-black btn btn-sm bg-base-200",
+  buttonClassName = "text-base-content btn btn-sm bg-base-200",
   buttonChildren = "Plantillas",
   buttonAriaLabel = "Plantillas",
 }) {

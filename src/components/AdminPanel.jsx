@@ -1,11 +1,32 @@
+import InventoryPanel, { useInventory } from "./admin/InventoryPanel.jsx";
+import ExecutiveDashboard from "./admin/ExecutiveDashboard.jsx";
 // src/components/AdminPanel.jsx
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Archive,
+  BarChart3,
+  Bot,
+  Boxes,
+  ChevronDown,
+  ChevronRight,
+  CircleDollarSign,
+  LayoutDashboard,
+  Menu,
+  MessageCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  ShoppingCart,
+  TrendingUp,
+  Users,
+  Wrench,
+  X,
+} from "lucide-react";
 import { auth, db } from "../firebase";
 import {
   addDoc,
   collection,
   getDocs,
-  doc,
   onSnapshot,
   Timestamp,
   serverTimestamp,
@@ -24,6 +45,27 @@ import TemplatesPanel from "./TemplatesPanel.jsx";
 import TasksPanel from "./TasksPanel.jsx";
 import VendorDetailPanel from "./VendorDetailPanel.jsx";
 import ConversacionesHoy from "./ConversacionesHoy.jsx";
+import ZoneComparisonPanel from "./admin/ZoneComparisonPanel.jsx";
+import AdminCrmManagement from "./crm/AdminCrmManagement.jsx";
+import ChatbotManagement from "./crm/ChatbotManagementConnected.jsx";
+import ChatbotInbox from "./crm/ChatbotInbox.jsx";
+import AdminConversationsWorkspace from "./crm/AdminConversationsWorkspace.jsx";
+import CrmCommercialWorkspace from "./crm/CrmCommercialWorkspace.jsx";
+import MarketingWorkspace from "./crm/MarketingWorkspace.jsx";
+import AdminSettings from "./admin/AdminSettings.jsx";
+import OrdersWorkspace from "./orders/OrdersWorkspace.jsx";
+import CashClosePanel from "./orders/CashClosePanel.jsx";
+import PaymentSettingsPanel from "./orders/PaymentSettingsPanel.jsx";
+import {
+  ALL_ZONES_VALUE,
+  buildAdminZones,
+  buildZoneStats,
+  getConversationPhoneId,
+  getConversationZone,
+  getVendorUid,
+  isConversationInAdminZone,
+  isConversationUnassigned,
+} from "../lib/adminZones.js";
 
 /* ========================= Helpers fecha ========================= */
 function startOfDay(d) {
@@ -123,7 +165,7 @@ function MiniStatCard({ title, value, tone = "primary" }) {
   };
 
   return (
-    <div className="p-4 border border-base-300 shadow-lg rounded-2xl bg-base-100">
+    <div className="p-4 border shadow-lg border-base-300 rounded-2xl bg-base-100">
       <div className="text-[11px] font-semibold tracking-[0.08em] uppercase text-base-content/60">
         {title}
       </div>
@@ -145,7 +187,7 @@ function ListStatCard({
   formatter = (k) => k,
 }) {
   return (
-    <section className="p-6 space-y-4 border border-base-300 shadow-lg rounded-2xl bg-base-100">
+    <section className="p-6 space-y-4 border shadow-lg border-base-300 rounded-2xl bg-base-100">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-base-content">{title}</h3>
@@ -166,7 +208,7 @@ function ListStatCard({
             {data.map((d, i) => (
               <div
                 key={i}
-                className="p-4 transition-colors border border-base-300 shadow-sm rounded-xl bg-base-100 hover:bg-base-200"
+                className="p-4 transition-colors border shadow-sm border-base-300 rounded-xl bg-base-100 hover:bg-base-200"
                 title={`${formatter(d.k)}: ${d.v}`}
               >
                 <div
@@ -377,9 +419,9 @@ function AdminAssignTask({ vendors }) {
 }
 
 /* ============================ MAIN ============================= */
-export default function AdminPanel() {
+function LegacyAdminPanel() {
   // Pestañas
-  const [tab, setTab] = useState("dashboard");
+  const [tab, setTab] = useState("crmManagement");
   const [selectedVendorUid, setSelectedVendorUid] = useState(null);
 
   // Estado
@@ -455,7 +497,7 @@ export default function AdminPanel() {
   const [mode, setMode] = useState("7"); // soporta "today"
   const [from, setFrom] = useState(ymdTZ(new Date(Date.now() - 6 * 86400000)));
   const [to, setTo] = useState(ymdTZ(new Date()));
-  const [zoneFilter, setZoneFilter] = useState("(todas)");
+  const [zoneFilter, setZoneFilter] = useState(ALL_ZONES_VALUE);
   const [labelFilter, setLabelFilter] = useState([]);
   const [q, setQ] = useState("");
 
@@ -512,21 +554,21 @@ export default function AdminPanel() {
       for (const u of unsubs) {
         try {
           u && u();
-        } catch { }
+        } catch (e) {
+          console.error("failed to unsubscribe from users presence:", e);
+        }
       }
     };
   }, [vendors]);
 
-  // Zonas dinámicas (desde vendors activos)
-  const zonas = useMemo(() => {
-    const set = new Set(
-      vendors
-        .filter((v) => v.active)
-        .map((v) => (v.zone || "Sin zona").trim())
-        .filter(Boolean)
-    );
-    return ["(todas)", ...Array.from(set).sort()];
-  }, [vendors]);
+  // Zonas dinámicas (desde wabaNumbers activos).
+  // La zona se arma con vendedores + phoneIds, para que también cuenten chats sin asignar.
+  const adminZones = useMemo(() => buildAdminZones(vendors), [vendors]);
+
+  const zonas = useMemo(
+    () => [ALL_ZONES_VALUE, ...adminZones.map((zone) => zone.label)],
+    [adminZones]
+  );
 
   // Períodos rápidos
   useEffect(() => {
@@ -650,7 +692,7 @@ export default function AdminPanel() {
 
     try {
       return await tryCount(mode);
-    } catch (e) {
+    } catch {
       const nextMode = mode === "timestamp" ? "number" : "timestamp";
       setFieldMode(field, nextMode);
       return await tryCount(nextMode);
@@ -796,23 +838,6 @@ export default function AdminPanel() {
     setPage(1);
   }, [mode, from, to, zoneFilter, labelFilter, q, CONV_TIME_FIELD]);
 
-  // Index por zona / nombre de vendors
-  const vendorIndexByZone = useMemo(() => {
-    const map = new Map();
-    for (const v of vendors) {
-      const z = (v.zone || "Sin zona").trim();
-      if (!map.has(z)) map.set(z, { uids: new Set(), names: new Set() });
-      if (v.ownerUid) map.get(z).uids.add(v.ownerUid);
-      if (v.userUid) map.get(z).uids.add(v.userUid);
-      if (v.uid) map.get(z).uids.add(v.uid);
-      if (v.id) map.get(z).uids.add(v.id);
-      if (v.alias) map.get(z).names.add(v.alias);
-      if (v.owner) map.get(z).names.add(v.owner);
-      if (v.phone) map.get(z).names.add(v.phone);
-    }
-    return map;
-  }, [vendors]);
-
   const vendorNameByUid = useMemo(() => {
     const map = {};
     for (const v of vendors) {
@@ -827,21 +852,19 @@ export default function AdminPanel() {
 
   const vendedoresPorZona = useMemo(() => {
     const map = {};
-    for (const v of vendedoresActivos) {
-      const z = v.zone || "Sin zona";
-      if (!map[z]) map[z] = [];
-      map[z].push(v);
+    for (const zone of adminZones) {
+      map[zone.label] = zone.vendors || [];
     }
     return map;
-  }, [vendedoresActivos]);
+  }, [adminZones]);
 
   const vendedoresPorZonaFiltrado = useMemo(() => {
-    if (zoneFilter === "(todas)") return vendedoresPorZona;
+    if (zoneFilter === ALL_ZONES_VALUE) return vendedoresPorZona;
     return { [zoneFilter]: vendedoresPorZona[zoneFilter] || [] };
   }, [vendedoresPorZona, zoneFilter]);
 
   const vendedoresEnZona = useMemo(() => {
-    return zoneFilter === "(todas)"
+    return zoneFilter === ALL_ZONES_VALUE
       ? vendedoresActivos.length
       : vendedoresPorZona[zoneFilter]?.length || 0;
   }, [zoneFilter, vendedoresActivos.length, vendedoresPorZona]);
@@ -859,20 +882,11 @@ export default function AdminPanel() {
   };
 
   // FILTROS CLIENTE (ya viene por rango desde server, esto es extra: zona/labels/buscar)
+  // La zona se detecta primero por phoneId de WhatsApp y después por asignación.
   const convsByZone = useMemo(() => {
-    if (zoneFilter === "(todas)") return deferredConvs;
-    const idx = vendorIndexByZone.get(zoneFilter);
-    if (!idx) return [];
-    return deferredConvs.filter((c) => {
-      const uid = c.assignedToUid || "";
-      const name = c.assignedToName || "";
-      const zone = c.assignedZone || "";
-      if (zone && zone.toLowerCase() === zoneFilter.toLowerCase()) return true;
-      if (uid && idx.uids.has(uid)) return true;
-      if (name && idx.names.has(name)) return true;
-      return false;
-    });
-  }, [deferredConvs, zoneFilter, vendorIndexByZone]);
+    if (zoneFilter === ALL_ZONES_VALUE) return deferredConvs;
+    return deferredConvs.filter((c) => isConversationInAdminZone(c, zoneFilter, adminZones));
+  }, [deferredConvs, zoneFilter, adminZones]);
 
   const availableLabels = useMemo(() => {
     const set = new Set();
@@ -918,10 +932,15 @@ export default function AdminPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [convsPage.map((c) => c.id).join("|")]);
 
+  const hasClientSideFilters = useMemo(() => {
+    return zoneFilter !== ALL_ZONES_VALUE || labelFilter.length > 0 || q.trim().length > 0;
+  }, [zoneFilter, labelFilter.length, q]);
+
   // KPIs (van mejorando a medida que llega data)
   const kpis = useMemo(() => {
-    const total = rangeCount ?? convsFiltered.length; // si hay count, es el real del rango
-    const sinAsignar = convsFiltered.filter((c) => !c.assignedToUid && !c.assignedToName).length;
+    // Si hay filtro por zona/etiqueta/búsqueda, el count del servidor ya no aplica porque es global del rango.
+    const total = hasClientSideFilters ? convsFiltered.length : rangeCount ?? convsFiltered.length;
+    const sinAsignar = convsFiltered.filter((c) => isConversationUnassigned(c)).length;
 
     const porEtiqueta = {};
     for (const c of convsFiltered) {
@@ -936,7 +955,7 @@ export default function AdminPanel() {
     }
 
     return { total, sinAsignar, porEtiqueta, porAgente };
-  }, [convsFiltered, usersByUid, vendorNameByUid, rangeCount]);
+  }, [convsFiltered, usersByUid, vendorNameByUid, rangeCount, hasClientSideFilters]);
 
   const seriePorDia = useMemo(() => {
     const [a, b] = range;
@@ -982,6 +1001,18 @@ export default function AdminPanel() {
       .slice(0, 50)
       .map(([k, v]) => ({ k, v }));
   }, [convsFiltered, usersByUid, vendorNameByUid]);
+
+  const zoneStats = useMemo(() => {
+    return buildZoneStats({
+      conversations: deferredConvs,
+      zones: adminZones,
+      getAgentName,
+      getIsOnline: (vendor) => {
+        const uid = getVendorUid(vendor);
+        return calcOnline(usersByUid[uid]);
+      },
+    });
+  }, [deferredConvs, adminZones, usersByUid, vendorNameByUid]);
 
   // Exports
   const suffix = `${from}_a_${to}`;
@@ -1041,7 +1072,7 @@ export default function AdminPanel() {
                 <span className="font-semibold text-base-content">
                   {from} → {to}
                 </span>{" "}
-                <span className="badge badge-outline ml-2" title={timeFieldMeta.hint}>
+                <span className="ml-2 badge badge-outline" title={timeFieldMeta.hint}>
                   {timeFieldMeta.label}
                 </span>
               </span>
@@ -1141,6 +1172,7 @@ export default function AdminPanel() {
         <nav className="p-2 border shadow-lg rounded-2xl bg-base-100 border-base-300">
           <div className="flex flex-wrap gap-2">
             {[
+              { key: "crmManagement", label: "📈 Gestión CRM" },
               { key: "numbers", label: "📱 Números" },
               { key: "dashboard", label: "📊 Dashboard" },
               { key: "templates", label: "📝 Plantillas" },
@@ -1159,6 +1191,7 @@ export default function AdminPanel() {
         </nav>
 
         {/* Contenido por pestaña */}
+        {tab === "crmManagement" && <AdminCrmManagement />}
         {tab === "numbers" && <AdminVendors />}
         {tab === "templates" && <TemplatesPanel />}
         {tab === "labels" && <LabelsAdmin />}
@@ -1262,7 +1295,7 @@ export default function AdminPanel() {
                       <input
                         type="text"
                         placeholder="Buscar por nombre o ID de conversación…"
-                        className="input input-bordered bg-base-100 text-base-content placeholder:text-base-content/50 w-full"
+                        className="w-full input input-bordered bg-base-100 text-base-content placeholder:text-base-content/50"
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
                       />
@@ -1273,7 +1306,7 @@ export default function AdminPanel() {
                         className="btn btn-primary"
                         onClick={() => {
                           setMode("today");
-                          setZoneFilter("(todas)");
+                          setZoneFilter(ALL_ZONES_VALUE);
                           setLabelFilter([]);
                           setQ("");
                         }}
@@ -1285,7 +1318,7 @@ export default function AdminPanel() {
                       <button
                         className="btn btn-ghost"
                         onClick={() => {
-                          setZoneFilter("(todas)");
+                          setZoneFilter(ALL_ZONES_VALUE);
                           setLabelFilter([]);
                           setQ("");
                           setMode("30");
@@ -1340,15 +1373,21 @@ export default function AdminPanel() {
                   <div className="flex justify-end text-xs text-base-content/60">
                     Mostrando{" "}
                     <span className="mx-1 font-semibold text-base-content">{convsFiltered.length}</span>
-                    conversaciones (cargadas) — total real estimado:{" "}
+                    conversaciones (cargadas) — {hasClientSideFilters ? "total filtrado" : "total real estimado"}:{" "}
                     <span className="mx-1 font-semibold text-base-content">
-                      {rangeCount == null ? "…" : rangeCount}
+                      {hasClientSideFilters ? convsFiltered.length : rangeCount == null ? "…" : rangeCount}
                     </span>{" "}
-                    <span className="badge badge-outline ml-2" title={timeFieldMeta.hint}>
+                    <span className="ml-2 badge badge-outline" title={timeFieldMeta.hint}>
                       {timeFieldMeta.label}
                     </span>
                   </div>
                 </section>
+
+                <ZoneComparisonPanel
+                  zoneStats={zoneStats}
+                  selectedZone={zoneFilter}
+                  onSelectZone={(value) => setZoneFilter(value)}
+                />
 
                 {/* KPIs principales */}
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
@@ -1360,7 +1399,7 @@ export default function AdminPanel() {
                   <MiniStatCard title="Sin asignar" value={kpis.sinAsignar} tone="warning" />
                   <MiniStatCard
                     title="Zonas activas"
-                    value={Object.keys(vendedoresPorZona).length}
+                    value={adminZones.length}
                     tone="success"
                   />
                   <MiniStatCard title="Vendedores activos" value={vendedoresActivos.length} tone="secondary" />
@@ -1387,7 +1426,7 @@ export default function AdminPanel() {
                   data={etiquetasData}
                   formatter={(k) => k}
                   exportBtn={
-                    <button className="btn btn-success btn-sm" onClick={doExportEtiquetas}>
+                    <button className="btn btn-primary btn-sm" onClick={doExportEtiquetas}>
                       📊 Exportar CSV
                     </button>
                   }
@@ -1440,6 +1479,7 @@ export default function AdminPanel() {
                               <th className="text-xs whitespace-nowrap">ID</th>
                               <th className="text-xs">Contacto</th>
                               <th className="text-xs">Asignado</th>
+                              <th className="text-xs">Zona</th>
                               <th className="text-xs">Etiquetas</th>
                               <th className="text-xs whitespace-nowrap">Creada</th>
                               <th className="text-xs whitespace-nowrap" title={timeFieldMeta.hint}>
@@ -1463,6 +1503,16 @@ export default function AdminPanel() {
                                     <div className="text-xs text-base-content/60">{contact?.phone || ""}</div>
                                   </td>
                                   <td className="text-xs sm:text-sm">{getAgentName(c)}</td>
+                                  <td className="text-xs sm:text-sm">
+                                    <span className="badge badge-outline">
+                                      {getConversationZone(c, adminZones)?.label || "—"}
+                                    </span>
+                                    {getConversationPhoneId(c) ? (
+                                      <div className="mt-1 font-mono text-[10px] text-base-content/50">
+                                        {getConversationPhoneId(c)}
+                                      </div>
+                                    ) : null}
+                                  </td>
                                   <td className="text-xs sm:text-sm">
                                     {(Array.isArray(c.labels) ? c.labels : []).join(", ")}
                                   </td>
@@ -1518,6 +1568,9 @@ export default function AdminPanel() {
 
                   <ConversacionesHoy
                     collectionName="conversations"
+                    zoneFilter={zoneFilter}
+                    zones={adminZones}
+                    onZoneFilterChange={setZoneFilter}
                     adsConfig={{
                       phoneIds: ["768483333020913"],
                       labelsMatch: ["ads", "publicidad", "meta_ads"],
@@ -1542,6 +1595,149 @@ export default function AdminPanel() {
         {tab === "vendorDetail" && selectedVendorUid && (
           <VendorDetailPanel vendorUid={selectedVendorUid} onBack={() => setTab("dashboard")} />
         )}
+      </div>
+    </div>
+  );
+}
+
+const ADMIN_NAVIGATION = [
+  { id: "dashboard", label: "Inicio", icon: LayoutDashboard },
+  {
+    id: "commercial",
+    label: "Gestión comercial",
+    icon: TrendingUp,
+    children: [
+      { id: "commercial-leads", label: "Leads y seguimiento" },
+      { id: "commercial-analysis", label: "Análisis comercial" },
+    ],
+  },
+  { id: "conversations", label: "Conversaciones", icon: MessageCircle },
+  { id: "chatbot", label: "Chatbot", icon: Bot },
+  {
+    id: "order-management",
+    label: "Gestión de pedidos",
+    icon: ShoppingCart,
+    children: [
+      { id: "orders", label: "Pedidos" },
+      { id: "deliveries", label: "Repartos" },
+      { id: "cash-close", label: "Cierre de caja" },
+      { id: "payment-settings", label: "Configuración de cobros" },
+      { id: "inventory", label: "Productos y stock" },
+      { id: "chatbot-orders", label: "Pedidos del chatbot" },
+    ],
+  },
+  { id: "marketing", label: "Publicidad", icon: CircleDollarSign },
+  { id: "vendors", label: "Vendedores", icon: Users },
+  { id: "historical", label: "Histórico", icon: Archive },
+  {
+    id: "configuration",
+    label: "Configuración",
+    icon: Settings,
+    children: [
+      { id: "settings", label: "Administración" },
+      { id: "legacy", label: "Herramientas anteriores", icon: Wrench },
+    ],
+  },
+];
+
+const NAV_IDS = new Set(ADMIN_NAVIGATION.flatMap((item) => [item.id, ...(item.children || []).map((child) => child.id)]));
+
+function initialStoredValue(key, fallback) {
+  try { return window.localStorage.getItem(key) || fallback; } catch { return fallback; }
+}
+
+function AdminNavigation({ active, collapsed, mobile, openGroups, onToggleGroup, onSelect }) {
+  return (
+    <nav className="space-y-1" aria-label="Navegación administrativa">
+      {ADMIN_NAVIGATION.map((item) => {
+        const Icon = item.icon;
+        const hasChildren = Boolean(item.children?.length);
+        const childActive = item.children?.some((child) => child.id === active);
+        const open = openGroups.has(item.id) || childActive;
+        if (hasChildren) return <div key={item.id}>
+          <button type="button" onClick={() => onToggleGroup(item.id)} aria-expanded={open} title={collapsed && !mobile ? item.label : undefined} className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition ${childActive ? "text-primary" : "hover:bg-base-200"}`}>
+            <Icon className="h-5 w-5 shrink-0" />
+            {(!collapsed || mobile) ? <><span className="min-w-0 flex-1 truncate">{item.label}</span>{open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</> : null}
+          </button>
+          {open && (!collapsed || mobile) ? <div className="ml-5 space-y-1 border-l border-base-300 pl-3">
+            {item.children.map((child) => <button type="button" key={child.id} onClick={() => onSelect(child.id)} aria-current={active === child.id ? "page" : undefined} className={`min-h-9 w-full rounded-lg px-3 text-left text-sm transition ${active === child.id ? "bg-primary text-primary-content" : "hover:bg-base-200"}`}>{child.label}</button>)}
+          </div> : null}
+        </div>;
+        return <button type="button" key={item.id} onClick={() => onSelect(item.id)} aria-current={active === item.id ? "page" : undefined} title={collapsed && !mobile ? item.label : undefined} className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition ${active === item.id ? "bg-primary text-primary-content shadow-sm" : "hover:bg-base-200"}`}>
+          <Icon className="h-5 w-5 shrink-0" />{(!collapsed || mobile) ? <span className="truncate">{item.label}</span> : null}
+        </button>;
+      })}
+    </nav>
+  );
+}
+
+// La nueva navegación solo reorganiza componentes existentes; el panel anterior queda accesible para evitar regresiones.
+export default function AdminPanel() {
+  const [active, setActive] = useState(() => {
+    const stored = initialStoredValue("crm.admin.active", "dashboard");
+    return NAV_IDS.has(stored) && !["commercial", "configuration"].includes(stored) ? stored : "dashboard";
+  });
+  const [collapsed, setCollapsed] = useState(() => initialStoredValue("crm.admin.sidebarCollapsed", "false") === "true");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState(() => new Set(["commercial", "order-management", "configuration"]));
+  const inventory = useInventory();
+
+  useEffect(() => {
+    try { window.localStorage.setItem("crm.admin.active", active); } catch { /* almacenamiento no disponible */ }
+    setMobileOpen(false);
+  }, [active]);
+  useEffect(() => {
+    try { window.localStorage.setItem("crm.admin.sidebarCollapsed", String(collapsed)); } catch { /* almacenamiento no disponible */ }
+  }, [collapsed]);
+
+  const toggleGroup = (id) => setOpenGroups((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const content = active === "dashboard" ? <ExecutiveDashboard onNavigate={setActive} />
+    : active === "commercial-leads" ? <CrmCommercialWorkspace view="leads" />
+      : active === "commercial-analysis" ? <CrmCommercialWorkspace view="analysis" />
+        : active === "conversations" ? <AdminConversationsWorkspace />
+          : active === "chatbot" ? <ChatbotManagement />
+            : active === "orders" ? <OrdersWorkspace admin title="Pedidos" />
+              : active === "deliveries" ? <OrdersWorkspace admin deliveriesOnly title="Repartos y resultados" />
+                : active === "cash-close" ? <CashClosePanel />
+                  : active === "payment-settings" ? <PaymentSettingsPanel />
+                    : active === "inventory" ? <InventoryPanel inventory={inventory} />
+                    : active === "chatbot-orders" ? <ChatbotInbox view="orders" />
+                      : active === "marketing" ? <MarketingWorkspace />
+                        : active === "vendors" ? <CrmCommercialWorkspace view="vendors" />
+                          : active === "historical" ? <CrmCommercialWorkspace view="historical" />
+                            : active === "settings" ? <AdminSettings />
+                              : <LegacyAdminPanel />;
+
+  return (
+    <div className="relative flex min-h-full bg-base-200 text-base-content">
+      {mobileOpen ? <button type="button" className="fixed inset-0 z-40 bg-black/45 lg:hidden" aria-label="Cerrar menú" onClick={() => setMobileOpen(false)} /> : null}
+
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-base-300 bg-base-100 shadow-xl transition-transform lg:sticky lg:top-0 lg:z-20 lg:h-[calc(100vh-69px)] lg:translate-x-0 lg:shadow-none ${mobileOpen ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "lg:w-20" : "lg:w-72"}`}>
+        <div className="flex h-16 items-center justify-between gap-2 border-b border-base-300 px-3">
+          {(!collapsed || mobileOpen) ? <div className="min-w-0"><p className="truncate text-sm font-bold tracking-wide">CRMSISTEM</p><p className="truncate text-[11px] opacity-55">Hogarcril & Pinteface</p></div> : <BarChart3 className="mx-auto h-6 w-6 text-primary" />}
+          <button type="button" className="btn btn-sm btn-ghost lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Cerrar navegación"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3">
+          <AdminNavigation active={active} collapsed={collapsed} mobile={mobileOpen} openGroups={openGroups} onToggleGroup={toggleGroup} onSelect={setActive} />
+        </div>
+        <div className="hidden border-t border-base-300 p-3 lg:block">
+          <button type="button" className="btn btn-ghost btn-sm w-full justify-start gap-3" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? "Expandir navegación" : "Contraer navegación"}>
+            {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <><PanelLeftClose className="h-5 w-5" /><span>Contraer menú</span></>}
+          </button>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-base-300 bg-base-100/95 px-3 py-2 backdrop-blur lg:hidden">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMobileOpen(true)} aria-label="Abrir navegación"><Menu className="h-5 w-5" /></button>
+          <span className="text-sm font-semibold">Navegación</span>
+        </div>
+        <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">{content}</main>
       </div>
     </div>
   );

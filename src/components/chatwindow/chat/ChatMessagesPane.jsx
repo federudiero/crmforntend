@@ -29,7 +29,7 @@ export default function ChatMessagesPane({
         overflow-x-hidden overflow-y-auto
         md:px-4 md:pt-4
         md:pb-[calc(7rem+env(safe-area-inset-bottom))]
-        bg-[var(--root-bg)]
+        chat-messages-canvas
         text-base-content
         overscroll-contain
       "
@@ -38,7 +38,7 @@ export default function ChatMessagesPane({
                 <div className="flex justify-center mb-4">
                     <button
                         onClick={loadMoreMessages}
-                        className="btn btn-sm md:btn-md btn-outline rounded-full"
+                        className="rounded-full btn btn-sm md:btn-md btn-outline"
                         type="button"
                     >
                         Cargar más antiguos
@@ -47,7 +47,7 @@ export default function ChatMessagesPane({
             )}
 
             {msgs.length === 0 && (
-                <div className="mx-auto p-4 text-center text-sm border rounded-xl border-base-300 bg-base-200">
+                <div className="p-4 mx-auto text-sm text-center border rounded-xl border-base-300 bg-base-200">
                     Sin mensajes todavía.
                 </div>
             )}

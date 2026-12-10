@@ -1,11 +1,14 @@
 // @ts-check
 import { defineConfig, devices } from '@playwright/test';
+import process from 'node:process';
 
 /**
  * @see https://playwright.dev/docs/test-configuration
  */
 export default defineConfig({
   testDir: './tests',
+  // Esta suite usa un servidor/fixture aislado definido en playwright.chatbot.config.js.
+  testIgnore: ['**/chatbotManagement.visual.spec.js'],
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */

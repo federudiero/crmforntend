@@ -1,3 +1,4 @@
+// src/components/RequireAuth.jsx
 import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
@@ -5,6 +6,7 @@ import { signOut } from "firebase/auth";
 import { useAuthState } from "../hooks/useAuthState.js";
 import { auth, db } from "../firebase";
 import NotificationsSetup from "./NotificationsSetup.jsx";
+import AppLoadingScreen from "./AppLoadingScreen.jsx";
 import {
   dedupeVendorRows,
   isEffectivelyActive,
@@ -17,15 +19,17 @@ export default function RequireAuth() {
 
   const [accessLoading, setAccessLoading] = useState(true);
   const [allowed, setAllowed] = useState(null);
+  const [accessError, setAccessError] = useState("");
   const signoutDoneRef = useRef(false);
 
   useEffect(() => {
     signoutDoneRef.current = false;
+    setAccessError("");
 
     if (!user?.uid) {
       setAccessLoading(false);
       setAllowed(null);
-      return;
+      return undefined;
     }
 
     setAccessLoading(true);
@@ -34,6 +38,7 @@ export default function RequireAuth() {
     let profile = {};
     let vendorRowsByUid = [];
     let vendorRowsByEmail = [];
+    let isMounted = true;
 
     const readiness = {
       profile: false,
@@ -42,11 +47,27 @@ export default function RequireAuth() {
     };
 
     const publish = () => {
+      if (!isMounted) return;
       if (!readiness.profile || !readiness.byUid || !readiness.byEmail) return;
 
       const linkedRows = dedupeVendorRows([...vendorRowsByUid, ...vendorRowsByEmail]);
       setAllowed(isEffectivelyActive({ profile, vendorRows: linkedRows }));
       setAccessLoading(false);
+    };
+
+    const onAccessSnapshotError = (source) => (error) => {
+      console.warn(`[RequireAuth] No se pudo leer ${source}:`, error?.message || error);
+      setAccessError((current) => current || `No se pudo validar ${source}. Se continúa con datos disponibles.`);
+
+      if (source === "users/{uid}") profile = {};
+      if (source === "wabaNumbers por ownerUid") vendorRowsByUid = [];
+      if (source === "wabaNumbers por owner") vendorRowsByEmail = [];
+
+      if (source === "users/{uid}") readiness.profile = true;
+      if (source === "wabaNumbers por ownerUid") readiness.byUid = true;
+      if (source === "wabaNumbers por owner") readiness.byEmail = true;
+
+      publish();
     };
 
     const unsubProfile = onSnapshot(
@@ -56,11 +77,7 @@ export default function RequireAuth() {
         readiness.profile = true;
         publish();
       },
-      () => {
-        profile = {};
-        readiness.profile = true;
-        publish();
-      }
+      onAccessSnapshotError("users/{uid}")
     );
 
     const unsubByUid = onSnapshot(
@@ -70,11 +87,7 @@ export default function RequireAuth() {
         readiness.byUid = true;
         publish();
       },
-      () => {
-        vendorRowsByUid = [];
-        readiness.byUid = true;
-        publish();
-      }
+      onAccessSnapshotError("wabaNumbers por ownerUid")
     );
 
     let unsubByEmail = () => {};
@@ -87,15 +100,12 @@ export default function RequireAuth() {
           readiness.byEmail = true;
           publish();
         },
-        () => {
-          vendorRowsByEmail = [];
-          readiness.byEmail = true;
-          publish();
-        }
+        onAccessSnapshotError("wabaNumbers por owner")
       );
     }
 
     return () => {
+      isMounted = false;
       unsubProfile();
       unsubByUid();
       unsubByEmail();
@@ -110,13 +120,44 @@ export default function RequireAuth() {
     if (signoutDoneRef.current) return;
 
     signoutDoneRef.current = true;
-    signOut(auth).catch(() => {});
+    signOut(auth).catch((error) => {
+      console.warn("No se pudo cerrar sesión luego de bloquear acceso:", error?.message || error);
+    });
   }, [loading, user?.uid, accessLoading, allowed]);
 
-  if (loading || (user && accessLoading)) return null;
+  if (loading) {
+    return (
+      <AppLoadingScreen
+        title="Cargando sesión"
+        message="Esperando respuesta de Firebase Auth…"
+      />
+    );
+  }
+
   if (!user) return <Navigate to="/" replace state={{ from: loc }} />;
+
+  if (accessLoading) {
+    return (
+      <AppLoadingScreen
+        title="Validando acceso"
+        message={
+          accessError ||
+          "Revisando usuario, estado activo y números de WhatsApp vinculados…"
+        }
+      />
+    );
+  }
+
   if (allowed === false) return <Navigate to="/" replace state={{ from: loc }} />;
-  if (allowed == null) return null;
+
+  if (allowed == null) {
+    return (
+      <AppLoadingScreen
+        title="Preparando acceso"
+        message="La sesión existe, pero todavía no se pudo resolver el estado de acceso…"
+      />
+    );
+  }
 
   return (
     <>

@@ -1,6 +1,6 @@
-// src/pages/AdminImagenesPredefinidas.jsx
+// src/components/AdminImagenesPredefinidas.jsx
 import React, { useEffect, useState } from "react";
-import { db } from "../firebase/firebase";
+import { db } from "../firebase";
 import {
   collection,
   addDoc,
@@ -20,21 +20,21 @@ export default function AdminImagenesPredefinidas() {
     const ref = collection(db, "imagenesPredefinidas");
     return onSnapshot(ref, (snap) => {
       const arr = [];
-      snap.forEach((d) =>
-        arr.push({ id: d.id, ...d.data() })
-      );
+      snap.forEach((d) => arr.push({ id: d.id, ...d.data() }));
       setImagenes(arr);
     });
   }, []);
 
   const guardar = async () => {
     if (!url.trim()) return alert("Falta URL");
+
     await addDoc(collection(db, "imagenesPredefinidas"), {
       url,
       titulo: titulo || "",
       categoria: categoria || "",
       createdAt: serverTimestamp(),
     });
+
     setUrl("");
     setTitulo("");
     setCategoria("");
@@ -71,7 +71,7 @@ export default function AdminImagenesPredefinidas() {
           value={categoria}
           onChange={(e) => setCategoria(e.target.value)}
         />
-        <button className="btn btn-primary" onClick={guardar}>
+        <button type="button" className="btn btn-primary" onClick={guardar}>
           Agregar
         </button>
       </div>
@@ -81,16 +81,13 @@ export default function AdminImagenesPredefinidas() {
         {imagenes.map((img) => (
           <div key={img.id} className="shadow card bg-base-200">
             <figure>
-              <img src={img.url} alt="" className="object-cover w-full h-40" />
+              <img src={img.url} alt={img.titulo || "Imagen predefinida"} className="object-cover w-full h-40" />
             </figure>
 
             <div className="p-3 card-body">
               <p className="text-sm font-semibold">{img.titulo}</p>
               <p className="text-xs opacity-60">{img.categoria}</p>
-              <button
-                className="mt-2 btn btn-error btn-sm"
-                onClick={() => borrar(img.id)}
-              >
+              <button type="button" className="mt-2 btn btn-error btn-sm" onClick={() => borrar(img.id)}>
                 Eliminar
               </button>
             </div>

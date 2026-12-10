@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-theme="crm-dark">
+<html lang="es" data-theme="crm-pro">
 
 <head>
   <meta charset="UTF-8" />
@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="shortcut icon" type="image/jpeg" href="/icono.jpg" />
 
-  <!-- iOS standalone (opcional pero recomendado) -->
+  <!-- iOS standalone -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
@@ -27,19 +27,8 @@
 <body>
   <div id="root"></div>
 
-  <!-- Tu app (no toco tu lógica) -->
+  <!-- App Vite. El Service Worker se registra desde src/firebase.js para FCM. -->
   <script type="module" src="/src/main.jsx"></script>
-
-  <!-- Registro del Service Worker -->
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker
-          .register("/sw.js", { scope: "/" })
-          .catch((err) => console.error("SW registration failed:", err));
-      });
-    }
-  </script>
 </body>
 
 </html>

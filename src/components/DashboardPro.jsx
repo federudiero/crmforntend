@@ -95,21 +95,21 @@ export default function DashboardPro() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 p-4 md:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="min-h-screen p-4 app-shell md:p-6 lg:p-8">
+      <div className="mx-auto space-y-8 max-w-7xl">
         {/* Header */}
-        <div className="text-center space-y-2">
-          <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 bg-clip-text text-transparent">
-            Dashboard Profesional
+        <div className="space-y-2 text-center">
+          <h1 className="text-4xl font-bold text-transparent md:text-5xl bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 bg-clip-text">
+            Dashboard comercial
           </h1>
-          <p className="text-gray-600 text-lg">
+          <p className="text-lg text-gray-600">
             Métricas clave y análisis de rendimiento
           </p>
         </div>
 
         {/* KPIs Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20 hover:shadow-xl transition-all duration-300">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div className="p-6 transition-all duration-300 border shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl border-white/20 hover:shadow-xl">
             <div className="flex items-center space-x-4">
               <div className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -123,7 +123,7 @@ export default function DashboardPro() {
             </div>
           </div>
 
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20 hover:shadow-xl transition-all duration-300">
+          <div className="p-6 transition-all duration-300 border shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl border-white/20 hover:shadow-xl">
             <div className="flex items-center space-x-4">
               <div className="p-3 bg-gradient-to-r from-green-500 to-green-600 rounded-xl">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -137,7 +137,7 @@ export default function DashboardPro() {
             </div>
           </div>
 
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20 hover:shadow-xl transition-all duration-300">
+          <div className="p-6 transition-all duration-300 border shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl border-white/20 hover:shadow-xl">
             <div className="flex items-center space-x-4">
               <div className="p-3 bg-gradient-to-r from-purple-500 to-purple-600 rounded-xl">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -153,26 +153,26 @@ export default function DashboardPro() {
         </div>
 
         {/* Main Content Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
           {/* Conversaciones por día */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
-            <div className="flex items-center space-x-3 mb-6">
-              <div className="p-2 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-lg">
+          <div className="p-6 border shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl border-white/20">
+            <div className="flex items-center mb-6 space-x-3">
+              <div className="p-2 rounded-lg bg-gradient-to-r from-blue-500 to-indigo-500">
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                 </svg>
               </div>
               <h3 className="text-xl font-bold text-gray-900">Nuevas Conversaciones por Día</h3>
             </div>
-            <div className="max-h-96 overflow-y-auto">
+            <div className="overflow-y-auto max-h-96">
               <div className="space-y-2">
                 {byDay.slice(-10).map(([k, v]) => (
-                  <div key={k} className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-100 hover:shadow-md transition-all duration-200">
+                  <div key={k} className="flex items-center justify-between p-3 transition-all duration-200 border border-blue-100 rounded-lg bg-gradient-to-r from-blue-50 to-indigo-50 hover:shadow-md">
                     <span className="font-medium text-gray-700">{formatDate(k)}</span>
                     <div className="flex items-center space-x-2">
-                      <div className="w-20 bg-gray-200 rounded-full h-2">
+                      <div className="w-20 h-2 bg-gray-200 rounded-full">
                         <div 
-                          className="bg-gradient-to-r from-blue-500 to-indigo-500 h-2 rounded-full transition-all duration-300"
+                          className="h-2 transition-all duration-300 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500"
                           style={{ width: `${Math.min(100, (v / Math.max(...byDay.map(([,val]) => val))) * 100)}%` }}
                         ></div>
                       </div>
@@ -185,19 +185,19 @@ export default function DashboardPro() {
           </div>
 
           {/* Tiempo de respuesta por vendedor */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
-            <div className="flex items-center space-x-3 mb-6">
-              <div className="p-2 bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg">
+          <div className="p-6 border shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl border-white/20">
+            <div className="flex items-center mb-6 space-x-3">
+              <div className="p-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500">
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
               <h3 className="text-xl font-bold text-gray-900">Tiempo Promedio de 1ª Respuesta</h3>
             </div>
-            <div className="max-h-96 overflow-y-auto">
+            <div className="overflow-y-auto max-h-96">
               <div className="space-y-3">
                 {avgRespByAgent.map((r, index) => (
-                  <div key={r.k} className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg border border-purple-100 hover:shadow-md transition-all duration-200">
+                  <div key={r.k} className="flex items-center justify-between p-4 transition-all duration-200 border border-purple-100 rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 hover:shadow-md">
                     <div className="flex items-center space-x-3">
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm ${
                         index === 0 ? 'bg-gradient-to-r from-green-500 to-emerald-500' :
@@ -211,7 +211,7 @@ export default function DashboardPro() {
                     </div>
                     <div className="flex items-center space-x-2">
                       <span className="text-sm text-gray-500">Responde en</span>
-                      <span className="font-bold text-purple-600 bg-purple-100 px-3 py-1 rounded-full">
+                      <span className="px-3 py-1 font-bold text-purple-600 bg-purple-100 rounded-full">
                         {formatTime(r.v)}
                       </span>
                     </div>
@@ -223,18 +223,18 @@ export default function DashboardPro() {
         </div>
 
         {/* Conversaciones cerradas por vendedor */}
-        <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
-          <div className="flex items-center space-x-3 mb-6">
-            <div className="p-2 bg-gradient-to-r from-green-500 to-emerald-500 rounded-lg">
+        <div className="p-6 border shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl border-white/20">
+          <div className="flex items-center mb-6 space-x-3">
+            <div className="p-2 rounded-lg bg-gradient-to-r from-green-500 to-emerald-500">
               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
             <h3 className="text-xl font-bold text-gray-900">Conversaciones Cerradas por Vendedor</h3>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {closedByAgent.map((r, index) => (
-              <div key={r.k} className="p-4 bg-gradient-to-br from-green-50 to-emerald-500 rounded-xl border border-green-100 hover:shadow-lg transition-all duration-200">
+              <div key={r.k} className="p-4 transition-all duration-200 border border-green-100 bg-gradient-to-br from-green-50 to-emerald-500 rounded-xl hover:shadow-lg">
                 <div className="flex items-center justify-between mb-2">
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center text-white font-bold text-xs ${
                     index === 0 ? 'bg-gradient-to-r from-yellow-400 to-orange-500' :
@@ -244,10 +244,10 @@ export default function DashboardPro() {
                   }`}>
                     {index + 1}
                   </div>
-                  <span className="text-2xl font-bold text-green-600">{r.v}</span>
+                  <span className="text-2xl font-bold text-primary">{r.v}</span>
                 </div>
                 <p className="font-medium text-gray-700 truncate" title={r.k}>{r.k}</p>
-                <p className="text-xs text-gray-500 mt-1">conversaciones cerradas</p>
+                <p className="mt-1 text-xs text-gray-500">conversaciones cerradas</p>
               </div>
             ))}
           </div>

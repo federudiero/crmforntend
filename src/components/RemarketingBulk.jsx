@@ -632,21 +632,21 @@ export default function RemarketingBulk({ onClose }) {
   return (
     <div className="modal modal-open" onClick={onClose}>
       <div
-        className="modal-box w-11/12 max-w-6xl p-0 overflow-hidden bg-base-200 text-base-content"
+        className="w-11/12 max-w-6xl p-0 overflow-hidden modal-box bg-base-200 text-base-content"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="sticky top-0 z-20 border-b border-base-300 bg-base-200/90 backdrop-blur">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center min-w-0 gap-3">
               <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-base-300">
                 <span className="text-xl">📣</span>
               </div>
               <div className="min-w-0">
-                <h2 className="text-base md:text-lg font-bold truncate">
-                  Remarketing por Plantilla (WhatsApp)
+                <h2 className="text-base font-bold truncate md:text-lg">
+                  Remarketing por plantillas
                 </h2>
-                <p className="text-xs opacity-70 truncate">
+                <p className="text-xs truncate opacity-70">
                   Solo envía a contactos <b>enviables</b> y además podés elegir manualmente a quién enviar.
                 </p>
               </div>
@@ -661,7 +661,7 @@ export default function RemarketingBulk({ onClose }) {
 
           {/* Subheader / Info */}
           <div className="px-4 pb-3">
-            <div className="alert bg-base-300/60 border border-base-300 py-2">
+            <div className="py-2 border alert bg-base-300/60 border-base-300">
               <div className="text-sm leading-snug">
                 Este módulo usa <b>solo</b> la plantilla aprobada{" "}
                 <code className="px-1 py-0.5 rounded bg-base-200 border border-base-300">
@@ -701,8 +701,8 @@ export default function RemarketingBulk({ onClose }) {
         {/* Body scroll */}
         <div className="p-4 space-y-4 max-h-[78vh] overflow-auto">
           {/* Plantilla */}
-          <section className="card bg-base-100 border border-base-300 shadow-sm">
-            <div className="card-body p-4">
+          <section className="border shadow-sm card bg-base-100 border-base-300">
+            <div className="p-4 card-body">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-semibold">Plantilla</h3>
                 <div className="badge badge-ghost">
@@ -710,24 +710,24 @@ export default function RemarketingBulk({ onClose }) {
                 </div>
               </div>
 
-              <div className="grid gap-3 md:grid-cols-2 mt-2">
+              <div className="grid gap-3 mt-2 md:grid-cols-2">
                 <div className="space-y-1">
                   <div className="text-xs opacity-70">Idioma</div>
-                  <div className="px-3 py-2 rounded-lg bg-base-200 border border-base-300 font-mono text-sm">
+                  <div className="px-3 py-2 font-mono text-sm border rounded-lg bg-base-200 border-base-300">
                     {LOCKED_LANG}
                   </div>
                 </div>
                 <div className="space-y-1">
                   <div className="text-xs opacity-70">Plantilla aprobada (MARKETING)</div>
-                  <div className="px-3 py-2 rounded-lg bg-base-200 border border-base-300 font-mono text-sm">
+                  <div className="px-3 py-2 font-mono text-sm border rounded-lg bg-base-200 border-base-300">
                     {tpl ? `${LOCKED_TEMPLATE} · ${LOCKED_LANG}` : "(no disponible / no aprobada)"}
                   </div>
                 </div>
               </div>
 
               {tplBody && tpl && (
-                <div className="mt-3 p-3 rounded-xl bg-base-200 border border-base-300">
-                  <div className="font-mono whitespace-pre-wrap text-sm">{tplBody}</div>
+                <div className="p-3 mt-3 border rounded-xl bg-base-200 border-base-300">
+                  <div className="font-mono text-sm whitespace-pre-wrap">{tplBody}</div>
                   <div className="mt-2 text-xs opacity-70">
                     Variables detectadas en BODY: <b>{varCount}</b>{" "}
                     <span className="ml-1 font-mono">
@@ -742,7 +742,7 @@ export default function RemarketingBulk({ onClose }) {
               )}
 
               {!tpl && (
-                <div className="alert alert-error mt-3">
+                <div className="mt-3 alert alert-error">
                   <span>
                     La plantilla <b>{LOCKED_TEMPLATE}</b> ({LOCKED_LANG}) no aparece como <b>APPROVED / MARKETING</b>. Aprobala en tu WABA y recargá.
                   </span>
@@ -752,8 +752,8 @@ export default function RemarketingBulk({ onClose }) {
           </section>
 
           {/* Variables */}
-          <section className="card bg-base-100 border border-base-300 shadow-sm">
-            <div className="card-body p-4">
+          <section className="border shadow-sm card bg-base-100 border-base-300">
+            <div className="p-4 card-body">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-semibold">Variables</h3>
 
@@ -762,7 +762,7 @@ export default function RemarketingBulk({ onClose }) {
                     <input
                       type="radio"
                       name="mode"
-                      className="radio radio-sm mr-2"
+                      className="mr-2 radio radio-sm"
                       value="global"
                       checked={mode === "global"}
                       onChange={() => setMode("global")}
@@ -775,7 +775,7 @@ export default function RemarketingBulk({ onClose }) {
                       <input
                         type="radio"
                         name="mode"
-                        className="radio radio-sm mr-2"
+                        className="mr-2 radio radio-sm"
                         value="csv"
                         checked={mode === "csv"}
                         onChange={() => setMode("csv")}
@@ -787,14 +787,14 @@ export default function RemarketingBulk({ onClose }) {
               </div>
 
               {mode === "global" ? (
-                <div className="grid gap-3 md:grid-cols-2 mt-3">
+                <div className="grid gap-3 mt-3 md:grid-cols-2">
                   {Array.from({ length: varCount }).map((_, idx) => (
                     <div key={idx} className={idx >= 2 ? "md:col-span-2" : ""}>
                       <label className="text-xs opacity-70">
                         {getVarLabel(idx)}
                       </label>
                       <input
-                        className="input input-bordered w-full mt-1 bg-base-200 border-base-300"
+                        className="w-full mt-1 input input-bordered bg-base-200 border-base-300"
                         placeholder={getVarPlaceholder(idx)}
                         value={vars[idx] || ""}
                         onChange={(e) => {
@@ -831,7 +831,7 @@ export default function RemarketingBulk({ onClose }) {
                   </div>
 
                   {csvPreview.length > 0 && (
-                    <div className="overflow-auto rounded-xl border border-base-300 max-h-56">
+                    <div className="overflow-auto border rounded-xl border-base-300 max-h-56">
                       <table className="table table-zebra table-sm">
                         <thead>
                           <tr>
@@ -860,8 +860,8 @@ export default function RemarketingBulk({ onClose }) {
           </section>
 
           {/* Destinatarios */}
-          <section className="card bg-base-100 border border-base-300 shadow-sm">
-            <div className="card-body p-4">
+          <section className="border shadow-sm card bg-base-100 border-base-300">
+            <div className="p-4 card-body">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-semibold">Destinatarios</h3>
 
@@ -870,7 +870,7 @@ export default function RemarketingBulk({ onClose }) {
                     <input
                       type="radio"
                       name="dest"
-                      className="radio radio-sm mr-2"
+                      className="mr-2 radio radio-sm"
                       value="tags"
                       checked={destMode === "tags"}
                       onChange={() => setDestMode("tags")}
@@ -900,7 +900,7 @@ export default function RemarketingBulk({ onClose }) {
                   </div>
 
                   <div className="flex flex-wrap gap-4">
-                    <label className="label cursor-pointer justify-start gap-2">
+                    <label className="justify-start gap-2 cursor-pointer label">
                       <input
                         type="checkbox"
                         className="checkbox checkbox-sm"
@@ -913,7 +913,7 @@ export default function RemarketingBulk({ onClose }) {
                       </span>
                     </label>
 
-                    <label className="label cursor-pointer justify-start gap-2">
+                    <label className="justify-start gap-2 cursor-pointer label">
                       <input
                         type="checkbox"
                         className="checkbox checkbox-sm"
@@ -953,7 +953,7 @@ export default function RemarketingBulk({ onClose }) {
                         </button>
                       </div>
 
-                      <div className="alert bg-base-300/60 border border-base-300 py-2">
+                      <div className="py-2 border alert bg-base-300/60 border-base-300">
                         <span className="text-sm">
                           Se enviará únicamente a <b>{sendRows.length}</b> contactos seleccionados.
                         </span>
@@ -1012,11 +1012,11 @@ export default function RemarketingBulk({ onClose }) {
           </section>
 
           {/* Cumplimiento */}
-          <section className="card bg-base-100 border border-base-300 shadow-sm">
-            <div className="card-body p-4 space-y-2">
+          <section className="border shadow-sm card bg-base-100 border-base-300">
+            <div className="p-4 space-y-2 card-body">
               <h3 className="font-semibold">Cumplimiento</h3>
 
-              <label className="label cursor-pointer justify-start gap-3">
+              <label className="justify-start gap-3 cursor-pointer label">
                 <input
                   type="checkbox"
                   className="checkbox checkbox-sm"
@@ -1028,7 +1028,7 @@ export default function RemarketingBulk({ onClose }) {
                 </span>
               </label>
 
-              <label className="label cursor-pointer justify-start gap-3">
+              <label className="justify-start gap-3 cursor-pointer label">
                 <input
                   type="checkbox"
                   className="checkbox checkbox-sm"
@@ -1044,14 +1044,14 @@ export default function RemarketingBulk({ onClose }) {
 
           {/* Resultado por número */}
           {rowsState.length > 0 && (
-            <section className="card bg-base-100 border border-base-300 shadow-sm">
-              <div className="card-body p-4">
+            <section className="border shadow-sm card bg-base-100 border-base-300">
+              <div className="p-4 card-body">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="font-semibold">Resultado por número</h3>
                   <div className="badge badge-ghost">{rowsState.length}</div>
                 </div>
 
-                <div className="overflow-auto rounded-xl border border-base-300 max-h-96 mt-3">
+                <div className="mt-3 overflow-auto border rounded-xl border-base-300 max-h-96">
                   <table className="table table-zebra table-sm">
                     <thead>
                       <tr>
@@ -1078,7 +1078,7 @@ export default function RemarketingBulk({ onClose }) {
                   </table>
                 </div>
 
-                <div className="mt-3 text-xs opacity-70 space-y-1">
+                <div className="mt-3 space-y-1 text-xs opacity-70">
                   <p>💡 Tip: si recibís <code className="px-1 py-0.5 rounded bg-base-200 border border-base-300">429 Too Many Requests</code>, aumentá el delay o dividí en tandas.</p>
                   <p>🔒 Fuera de 24h, <b>solo</b> se pueden enviar <i>template messages</i> aprobados.</p>
                   <p>🛑 Opt-out: si el usuario manda “BAJA/STOP/NO MÁS…”, queda en <code className="px-1 py-0.5 rounded bg-base-200 border border-base-300">marketingOptIn=false</code>.</p>
@@ -1090,7 +1090,7 @@ export default function RemarketingBulk({ onClose }) {
 
         {/* Footer sticky actions */}
         <div className="sticky bottom-0 z-20 border-t border-base-300 bg-base-200/90 backdrop-blur">
-          <div className="px-4 py-3 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3">
             <button
               type="button"
               className={`btn btn-primary ${(!canSend || sending) ? "btn-disabled" : ""}`}
@@ -1113,13 +1113,13 @@ export default function RemarketingBulk({ onClose }) {
               </div>
             )}
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex items-center gap-2 ml-auto">
               <span className="text-sm opacity-70">Delay</span>
               <input
                 type="number"
                 min={100}
                 step={100}
-                className="input input-bordered input-sm w-24 bg-base-200 border-base-300"
+                className="w-24 input input-bordered input-sm bg-base-200 border-base-300"
                 value={delayMs}
                 onChange={(e) => setDelayMs(parseInt(e.target.value || "800", 10))}
               />
@@ -1148,12 +1148,12 @@ function LabelsBlock({ labelsLoading, labelsError, allLabels, selectedLabels, se
   if (labelsError) return <div className="text-sm text-error">{labelsError}</div>;
 
   return (
-    <div className="rounded-xl border border-base-300 bg-base-200 p-3">
+    <div className="p-3 border rounded-xl border-base-300 bg-base-200">
       <div className="grid gap-2 md:grid-cols-3">
         {allLabels.map((l) => {
           const on = selectedLabels.includes(l.slug);
           return (
-            <label key={l.slug} className="label cursor-pointer justify-start gap-2">
+            <label key={l.slug} className="justify-start gap-2 cursor-pointer label">
               <input
                 type="checkbox"
                 className="checkbox checkbox-sm"
@@ -1178,7 +1178,7 @@ function PreviewTable({ rows, selectedPhones = [], onTogglePhone, sendablePhones
   const sendableSet = useMemo(() => new Set(sendablePhones), [sendablePhones]);
 
   return (
-    <div className="overflow-auto rounded-xl border border-base-300">
+    <div className="overflow-auto border rounded-xl border-base-300">
       <table className="table table-zebra table-sm">
         <thead>
           <tr>

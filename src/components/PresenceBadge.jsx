@@ -13,8 +13,8 @@ export default function PresenceBadge({ conversationId, contactId }) {
     return () => off();
   }, [conversationId, contactId]);
 
-  if (state.typing) return <span className="text-xs text-success">escribiendo…</span>;
-  if (state.online) return <span className="text-xs text-success">en línea</span>;
+  if (state.typing) return <span className="text-xs text-secondary">escribiendo…</span>;
+  if (state.online) return <span className="text-xs text-secondary">en línea</span>;
   const last = state.lastSeen ? new Date(state.lastSeen).toLocaleString() : "—";
   return <span className="text-xs opacity-60">visto {last}</span>;
 }

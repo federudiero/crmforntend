@@ -26,7 +26,7 @@ export default function MessageItem({
     const wrapperClass = `flex w-full ${isOut ? "justify-end" : "justify-start"}`;
 
     const bubbleClass = isOut
-        ? "bg-success text-success-content rounded-2xl rounded-br-md shadow-sm"
+        ? "bg-primary text-primary-content border border-primary/30 rounded-2xl rounded-br-md shadow-lg shadow-primary/10"
         : "bg-base-100 border border-base-300 text-base-content rounded-2xl rounded-bl-md shadow-sm";
 
     const visibleText = getVisibleText(m);
@@ -39,7 +39,7 @@ export default function MessageItem({
                         className={
                             "px-2 py-[2px] rounded-full border " +
                             (isOut
-                                ? "border-success/40 bg-success/10 text-base-content"
+                                ? "border-primary/40 bg-primary/20 text-primary-content"
                                 : "border-base-300 bg-base-200 text-base-content")
                         }
                     >
@@ -49,11 +49,11 @@ export default function MessageItem({
 
                 <div className={`px-3 py-2 md:px-4 md:py-3 ${bubbleClass}`}>
                     {m.replyTo && (
-                        <div className={"mb-2 border-l-4 pl-3 " + (isOut ? "border-success-content/50" : "border-base-300")}>
-                            <div className={`text-[11px] ${isOut ? "text-success-content opacity-80" : "opacity-60"}`}>
+                        <div className={"mb-2 border-l-4 pl-3 " + (isOut ? "border-primary-content/50" : "border-base-300")}>
+                            <div className={`text-[11px] ${isOut ? "text-primary-content opacity-80" : "opacity-60"}`}>
                                 En respuesta a
                             </div>
-                            <div className={`text-sm ${isOut ? "text-success-content" : "text-base-content"}`}>
+                            <div className={`text-sm ${isOut ? "text-primary-content" : "text-base-content"}`}>
                                 {m.replyTo?.text ||
                                     m.replyTo?.snippet ||
                                     (m.replyTo?.type === "image"
@@ -75,7 +75,7 @@ export default function MessageItem({
                     />
 
                     <div className="flex items-center justify-between gap-2 mt-2">
-                        <div className={`text-[11px] md:text-xs ${isOut ? "text-success-content opacity-80" : "opacity-70"}`}>
+                        <div className={`text-[11px] md:text-xs ${isOut ? "text-primary-content opacity-80" : "opacity-70"}`}>
                             {formatTs(m.timestamp)}
                         </div>
 
@@ -85,7 +85,7 @@ export default function MessageItem({
 
                             {canWrite && (
                                 <button
-                                    className={`btn btn-ghost btn-xs ${isOut ? "text-success-content opacity-90" : "text-base-content"}`}
+                                    className={`btn btn-ghost btn-xs ${isOut ? "text-primary-content opacity-90" : "text-base-content"}`}
                                     title="Responder"
                                     onClick={() => beginReplyTo(m)}
                                     type="button"
@@ -97,7 +97,7 @@ export default function MessageItem({
                             {isOut && canWrite && (
                                 <>
                                     <button
-                                        className="btn btn-ghost btn-xs text-success-content opacity-90"
+                                        className="btn btn-ghost btn-xs text-primary-content opacity-90"
                                         title="Editar mensaje"
                                         onClick={() => beginEditMessage(m)}
                                         type="button"
@@ -106,7 +106,7 @@ export default function MessageItem({
                                     </button>
 
                                     <button
-                                        className="btn btn-ghost btn-xs text-success-content opacity-90"
+                                        className="btn btn-ghost btn-xs text-primary-content opacity-90"
                                         title="Eliminar mensaje"
                                         onClick={() => deleteMessage(m)}
                                         type="button"
@@ -120,7 +120,7 @@ export default function MessageItem({
                 </div>
 
                 {isOut && editingMessageId === m.id && (
-                    <div className="mt-2 p-2 rounded-lg border border-base-300 bg-base-200">
+                    <div className="p-2 mt-2 border rounded-lg border-base-300 bg-base-200">
                         <textarea
                             className="w-full textarea textarea-xs text-base-content"
                             rows={3}
@@ -132,7 +132,7 @@ export default function MessageItem({
                             <button className="btn btn-xs btn-outline" onClick={cancelEditMessage} title="Cancelar" type="button">
                                 <X className="mr-1 w-3.5 h-3.5" /> Cancelar
                             </button>
-                            <button className="btn btn-xs btn-success" onClick={saveEditMessage} title="Guardar" type="button">
+                            <button className="btn btn-xs btn-primary" onClick={saveEditMessage} title="Guardar" type="button">
                                 <Check className="mr-1 w-3.5 h-3.5" /> Guardar
                             </button>
                         </div>

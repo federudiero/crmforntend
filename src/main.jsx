@@ -6,18 +6,12 @@ import "./index.css";
 
 import LoginPage from "./pages/LoginPage.jsx";
 import RequireAuth from "./components/RequireAuth.jsx";
+import AppErrorBoundary from "./components/AppErrorBoundary.jsx";
 import Home from "./pages/home.jsx";
 
-const THEME_KEY = "crm_theme";
-const DEFAULT_THEME = "crm-dark";
+import { applyStoredTheme } from "./lib/theme.js";
 
-function applyTheme(theme) {
-  const t = theme || DEFAULT_THEME;
-  document.documentElement.setAttribute("data-theme", t);
-  document.documentElement.style.colorScheme = t.includes("dark") ? "dark" : "light";
-}
-
-applyTheme(localStorage.getItem(THEME_KEY));
+applyStoredTheme();
 
 const router = createBrowserRouter([
   { path: "/", element: <LoginPage /> },
@@ -29,6 +23,8 @@ const router = createBrowserRouter([
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <RouterProvider router={router} />
+    <AppErrorBoundary>
+      <RouterProvider router={router} />
+    </AppErrorBoundary>
   </React.StrictMode>
 );

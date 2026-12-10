@@ -260,7 +260,7 @@ export default function AdminVendors() {
             />
             Activo
           </label>
-          <button className="px-3 py-2 text-sm text-white bg-black rounded" type="submit">
+          <button className="btn btn-primary btn-sm" type="submit">
             Agregar
           </button>
         </div>
@@ -358,7 +358,7 @@ export default function AdminVendors() {
                   <button
                     className={
                       "px-2 py-1 rounded " +
-                      (row.active ? "bg-green-600 text-white" : "bg-gray-200")
+                      (row.active ? "bg-primary text-primary-content border border-primary" : "bg-base-200 text-base-content border border-base-300")
                     }
                     onClick={() => saveInline(row, { active: !row.active })}
                   >

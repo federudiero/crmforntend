@@ -36,12 +36,12 @@ function LocationBubble({ m }) {
   const staticUrl = googleStaticUrl || osmStaticUrl;
 
   return (
-    <div className="rounded-xl border border-[#CDEBD6] bg-white px-3 py-2 text-sm max-w-xs">
-      <div className="mb-1 font-medium">📍 Ubicación</div>
+    <div className="max-w-xs px-3 py-2 text-sm border rounded-xl border-base-300 bg-base-100 text-base-content">
+      <div className="mb-1 font-semibold">📍 Ubicación</div>
       {loc.name && <div className="truncate">{loc.name}</div>}
-      {loc.address && <div className="truncate text-black/70">{loc.address}</div>}
+      {loc.address && <div className="truncate opacity-70">{loc.address}</div>}
       {hasCoords && (
-        <div className="mt-1 text-xs text-black/60">
+        <div className="mt-1 text-xs opacity-60">
           {lat.toFixed(5)}, {lng.toFixed(5)}
         </div>
       )}
@@ -51,7 +51,7 @@ function LocationBubble({ m }) {
           <img
             src={staticUrl}
             alt="Mapa de ubicación"
-            className="w-full h-auto border rounded-lg border-black/10"
+            className="w-full h-auto border rounded-lg border-base-300"
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
@@ -61,7 +61,7 @@ function LocationBubble({ m }) {
 
       {mapsUrl && (
         <a
-          className="inline-flex items-center gap-1 mt-2 text-xs underline text-[#2E7D32]"
+          className="inline-flex items-center gap-1 mt-2 text-xs underline text-secondary"
           href={mapsUrl}
           target="_blank"
           rel="noreferrer"
@@ -94,8 +94,8 @@ function AudioBubble({ m, isOut, visibleText, mediaUrl }) {
       className={[
         "flex flex-col gap-2 rounded-2xl border px-3 py-2 max-w-xs min-w-[220px]",
         isOut
-          ? "border-white/20 bg-white/10 text-white"
-          : "border-gray-200 bg-white text-gray-800",
+          ? "border-primary-content/20 bg-primary-content/10 text-primary-content"
+          : "border-base-300 bg-base-100 text-base-content",
       ].join(" ")}
     >
       <div className="flex items-center justify-between gap-3 text-xs opacity-80">
@@ -118,7 +118,7 @@ function AudioBubble({ m, isOut, visibleText, mediaUrl }) {
           target="_blank"
           rel="noreferrer"
           className={`inline-flex items-center gap-1 underline ${
-            isOut ? "text-white/90" : "text-[#2E7D32]"
+            isOut ? "text-primary-content/90" : "text-secondary"
           }`}
         >
           <ExternalLink className="w-3 h-3" />
@@ -126,24 +126,24 @@ function AudioBubble({ m, isOut, visibleText, mediaUrl }) {
         </a>
 
         {audioMime ? (
-          <span className={isOut ? "text-white/70" : "text-gray-500"}>{audioMime}</span>
+          <span className={isOut ? "text-primary-content/70" : "opacity-60"}>{audioMime}</span>
         ) : null}
       </div>
 
       {failed ? (
-        <div className={`text-xs ${isOut ? "text-red-200" : "text-red-500"}`}>
+        <div className={`text-xs ${isOut ? "text-error-content" : "text-error"}`}>
           No se pudo reproducir dentro del CRM. Abrilo desde el enlace.
         </div>
       ) : null}
 
       {visibleText ? (
-        <div className={`text-sm ${isOut ? "text-white/90" : "text-gray-700"}`}>{visibleText}</div>
+        <div className={`text-sm ${isOut ? "text-primary-content/90" : "opacity-90"}`}>{visibleText}</div>
       ) : null}
     </div>
   );
 }
 
-// ✅ Helpers para preview de anuncio/referral (Click to WhatsApp / IG Ads)
+// Helpers para preview de anuncio/referral (Click to WhatsApp / IG Ads)
 function getReferralThumb(m) {
   return (
     m?.referralStored?.thumbnail?.url ||
@@ -202,7 +202,7 @@ export default function MessageContent({ m, isOut, visibleText, setImagePreviewU
         />
 
         {referralHeadline ? (
-          <div className={`text-xs ${isOut ? "text-white/80" : "text-gray-600"}`}>
+          <div className={`text-xs ${isOut ? "text-primary-content/80" : "opacity-70"}`}>
             {referralHeadline}
           </div>
         ) : null}
@@ -213,7 +213,7 @@ export default function MessageContent({ m, isOut, visibleText, setImagePreviewU
             target="_blank"
             rel="noreferrer"
             className={`inline-flex items-center gap-1 text-xs underline ${
-              isOut ? "text-white" : "text-[#2E7D32]"
+              isOut ? "text-primary-content" : "text-secondary"
             }`}
           >
             Ver anuncio
@@ -245,26 +245,26 @@ export default function MessageContent({ m, isOut, visibleText, setImagePreviewU
         <div style={{ display: "none" }}>
           <div
             className={`mt-2 flex flex-col items-center gap-2 p-4 rounded-lg border-2 border-dashed ${
-              isOut ? "border-white/30 bg-white/10" : "bg-gray-50 border-gray-300"
+              isOut ? "border-primary-content/30 bg-primary-content/10" : "bg-base-200 border-base-300"
             }`}
           >
-            <ImageIcon className={`w-8 h-8 ${isOut ? "text-white/60" : "text-gray-400"}`} />
-            <div className={`text-sm text-center ${isOut ? "text-white/80" : "text-gray-600"}`}>
+            <ImageIcon className={`w-8 h-8 ${isOut ? "text-primary-content/60" : "opacity-50"}`} />
+            <div className={`text-sm text-center ${isOut ? "text-primary-content/80" : "opacity-70"}`}>
               Imagen no disponible
             </div>
             <a
               href={mediaUrl || "#"}
               target="_blank"
               rel="noreferrer"
-              className={`btn btn-xs ${
-                isOut ? "text-white bg-white/20" : "bg-white"
-              } border ${isOut ? "border-white/30" : "border-gray-300"}`}
+              className={`btn btn-xs border ${
+                isOut ? "text-primary-content bg-primary-content/10 border-primary-content/30" : "bg-base-100 border-base-300"
+              }`}
             >
               <ExternalLink className="w-3 h-3 mr-1" />
               Abrir
             </a>
             {visibleText ? (
-              <div className={`text-xs text-center ${isOut ? "text-white/80" : "text-gray-600"}`}>
+              <div className={`text-xs text-center ${isOut ? "text-primary-content/80" : "opacity-70"}`}>
                 {visibleText}
               </div>
             ) : null}
@@ -287,8 +287,8 @@ export default function MessageContent({ m, isOut, visibleText, setImagePreviewU
           rel="noreferrer"
           className={`inline-flex items-center gap-2 px-3 py-2 rounded-md border ${
             isOut
-              ? "text-white border-white/30 bg-white/10"
-              : "text-gray-700 bg-gray-50 border-gray-300"
+              ? "text-primary-content border-primary-content/30 bg-primary-content/10"
+              : "text-base-content bg-base-200 border-base-300"
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -299,7 +299,7 @@ export default function MessageContent({ m, isOut, visibleText, setImagePreviewU
           <ExternalLink className="w-3 h-3 opacity-75" />
         </a>
         {visibleText ? (
-          <div className={`text-sm ${isOut ? "text-white/80" : "text-gray-700"}`}>{visibleText}</div>
+          <div className={`text-sm ${isOut ? "text-primary-content/80" : "opacity-90"}`}>{visibleText}</div>
         ) : null}
       </div>
     );
@@ -309,7 +309,7 @@ export default function MessageContent({ m, isOut, visibleText, setImagePreviewU
     <div className="leading-relaxed break-words whitespace-pre-wrap">
       {visibleText}
       {m.status === "error" && (
-        <div className={`mt-2 text-xs flex items-center gap-1 ${isOut ? "text-red-200" : "text-red-500"}`}>
+        <div className={`mt-2 text-xs flex items-center gap-1 ${isOut ? "text-error-content" : "text-error"}`}>
           <span>⚠️</span>
           <span>Error al enviar</span>
           {m.error?.message && <span className="opacity-75">- {m.error.message}</span>}
