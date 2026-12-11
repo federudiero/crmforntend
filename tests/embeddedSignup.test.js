@@ -4,6 +4,7 @@ import {
   createEmbeddedSignupCoordinator,
   createFacebookLoginCallback,
   createFacebookSdkLoader,
+  createPopupOpeningGuard,
   isUsableSignupSession,
   openEmbeddedSignup,
   parseEmbeddedSignupMessage,
@@ -131,12 +132,77 @@ test("crea un callback convencional y abre FB.login sin una espera previa", () =
 
   let invocation = null;
   const FB = { login: (receivedCallback, options) => { invocation = { receivedCallback, options }; } };
-  openEmbeddedSignup(FB, callback, { configId: "87654321", mode: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" });
+  openEmbeddedSignup(
+    FB,
+    callback,
+    { configId: "87654321", mode: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
+    { isActive: true }
+  );
   assert.equal(invocation.receivedCallback, callback);
   assert.equal(invocation.options.response_type, "code");
   assert.equal(invocation.options.extras.featureType, "whatsapp_business_app_onboarding");
   invocation.receivedCallback({ authResponse: { code: "oauth-code" } });
   assert.equal(responses.length, 1);
+});
+
+test("rechaza abrir Embedded Signup cuando el navegador perdió la activación del clic", () => {
+  let called = false;
+  assert.throws(
+    () => openEmbeddedSignup(
+      { login: () => { called = true; } },
+      () => {},
+      { configId: "87654321" },
+      { isActive: false }
+    ),
+    /perdió la activación del clic/
+  );
+  assert.equal(called, false);
+});
+
+test("detecta apertura, bloqueo y cancelación del supervisor del popup", () => {
+  const listeners = new Map();
+  const timers = fakeTimers();
+  const events = [];
+  const windowRef = {
+    addEventListener(type, handler) { listeners.set(type, handler); },
+    removeEventListener(type, handler) {
+      if (listeners.get(type) === handler) listeners.delete(type);
+    },
+  };
+
+  const opened = createPopupOpeningGuard({
+    windowRef,
+    onOpened: () => events.push("opened"),
+    onBlocked: () => events.push("blocked"),
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  listeners.get("blur")();
+  assert.deepEqual(events, ["opened"]);
+  assert.equal(opened.isSettled(), true);
+  assert.equal(listeners.has("blur"), false);
+
+  const blocked = createPopupOpeningGuard({
+    windowRef,
+    onOpened: () => events.push("opened-again"),
+    onBlocked: () => events.push("blocked"),
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  timers.runNext();
+  assert.equal(blocked.isSettled(), true);
+  assert.deepEqual(events, ["opened", "blocked"]);
+
+  const cancelled = createPopupOpeningGuard({
+    windowRef,
+    onOpened: () => events.push("opened-after-cancel"),
+    onBlocked: () => events.push("blocked-after-cancel"),
+    setTimer: timers.setTimer,
+    clearTimer: timers.clearTimer,
+  });
+  cancelled.cancel();
+  timers.runNext();
+  assert.deepEqual(events, ["opened", "blocked"]);
 });
 
 test("precarga e inicializa el SDK una sola vez antes de habilitar el flujo", async () => {

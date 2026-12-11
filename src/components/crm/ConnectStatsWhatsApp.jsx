@@ -9,6 +9,7 @@ import {
 import {
   createEmbeddedSignupCoordinator,
   createFacebookLoginCallback,
+  createPopupOpeningGuard,
   isUsableSignupSession,
   loadFacebookSdk,
   openEmbeddedSignup,
@@ -50,6 +51,7 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
   const facebookSdk = useRef(null);
   const preparation = useRef(null);
   const signupAttempt = useRef(null);
+  const popupGuard = useRef(null);
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
@@ -127,6 +129,8 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
     window.addEventListener("message", handle);
     return () => {
       mounted.current = false;
+      popupGuard.current?.cancel();
+      popupGuard.current = null;
       signupAttempt.current?.cancel();
       signupAttempt.current = null;
       window.removeEventListener("message", handle);
@@ -134,6 +138,8 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
   }, []);
 
   const closeAttempt = useCallback(() => {
+    popupGuard.current?.cancel();
+    popupGuard.current = null;
     signupAttempt.current?.cancel();
     signupAttempt.current = null;
     setBusy(false);
@@ -207,6 +213,18 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
     });
     signupAttempt.current = coordinator;
     try {
+      popupGuard.current = createPopupOpeningGuard({
+        onOpened: () => {
+          popupGuard.current = null;
+          if (mounted.current) setMessage("Meta se abrió en una ventana segura. Completá o cancelá el proceso allí.");
+        },
+        onBlocked: () => {
+          popupGuard.current = null;
+          if (mounted.current) {
+            setError("No se detectó la ventana de Meta. Si no aparece, permití ventanas emergentes, elegí Cancelar espera y volvé a intentarlo.");
+          }
+        },
+      });
       openEmbeddedSignup(FB, createFacebookLoginCallback(coordinator), config);
     } catch (requestError) {
       setError(requestError.message || "No se pudo iniciar Embedded Signup");
@@ -270,9 +288,15 @@ export default function ConnectStatsWhatsApp({ metrics = null }) {
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="checkbox checkbox-sm" checked={authorized} onChange={(event) => setAuthorized(event.target.checked)} /> Confirmo que la empresa autorizó conectar este número.</label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="checkbox checkbox-sm" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /> Comprendo que Meta puede entregar metadatos de actividad y que no toda conversación puede clasificarse como comercial.</label>
       </div>
-      <button type="button" className="btn btn-primary btn-sm" disabled={busy || preparing || !authorized || !privacyAccepted} onClick={connect}>
-        {busy ? "Conectando…" : preparing ? "Preparando conexión…" : prepared ? "Conectar WhatsApp Business" : "Reintentar preparación"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy || preparing || !authorized || !privacyAccepted} onClick={connect}>
+          {busy ? "Conectando…" : preparing ? "Preparando conexión…" : prepared ? "Conectar WhatsApp Business" : "Reintentar preparación"}
+        </button>
+        {busy ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+          setMessage("Cancelaste la espera. Si Meta se abrió en otra ventana, cerrala antes de reintentar.");
+          closeAttempt();
+        }}>Cancelar espera</button> : null}
+      </div>
       {message ? <p className="text-sm" role="status">{message}</p> : null}
       {error ? <p className="alert alert-error py-2 text-sm" role="alert">{error}</p> : null}
     </section>

@@ -139,7 +139,21 @@ export function createFacebookLoginCallback(coordinator) {
   };
 }
 
-export function openEmbeddedSignup(FB, callback, config) {
+export function openEmbeddedSignup(
+  FB,
+  callback,
+  config,
+  userActivation = globalThis.navigator?.userActivation
+) {
+  if (!FB || typeof FB.login !== "function") {
+    throw new Error("Meta no inicializó correctamente su SDK");
+  }
+  if (typeof callback !== "function") {
+    throw new Error("Meta requiere un callback válido para iniciar Embedded Signup");
+  }
+  if (userActivation && userActivation.isActive !== true) {
+    throw new Error("El navegador perdió la activación del clic. Volvé a presionar Conectar WhatsApp Business.");
+  }
   FB.login(callback, {
     config_id: config.configId,
     response_type: "code",
@@ -148,6 +162,48 @@ export function openEmbeddedSignup(FB, callback, config) {
       setup: {},
       featureType: config.mode || "whatsapp_business_app_onboarding",
       sessionInfoVersion: config.sessionInfoVersion || "3",
+    },
+  });
+}
+
+export function createPopupOpeningGuard({
+  windowRef = globalThis.window,
+  onOpened = () => {},
+  onBlocked,
+  setTimer = setTimeout,
+  clearTimer = clearTimeout,
+  timeoutMs = 5_000,
+} = {}) {
+  if (!windowRef?.addEventListener || !windowRef?.removeEventListener || typeof onBlocked !== "function") {
+    throw new Error("No se pudo supervisar la apertura de Meta");
+  }
+
+  let settled = false;
+  let timer = null;
+  const cleanup = () => {
+    if (timer) clearTimer(timer);
+    timer = null;
+    windowRef.removeEventListener("blur", handleBlur);
+  };
+  const settle = (handler) => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    handler();
+  };
+  const handleBlur = () => settle(onOpened);
+
+  windowRef.addEventListener("blur", handleBlur, { once: true });
+  timer = setTimer(() => settle(onBlocked), timeoutMs);
+
+  return Object.freeze({
+    cancel() {
+      if (settled) return;
+      settled = true;
+      cleanup();
+    },
+    isSettled() {
+      return settled;
     },
   });
 }
